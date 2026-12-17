@@ -111,12 +111,15 @@ export const STEPS: TourStep[] = [
         body: 'Sessions, total weight lifted, average daily calories and days tracked, all for the last 30 days.',
     },
     {
-        id: 'dash-charts', section: 'dashboard', route: '/dashboard', target: t('dash-charts'),
+        // Phones stack both charts (~1,100px); spotlight the first so it fits on screen.
+        id: 'dash-charts', section: 'dashboard', route: '/dashboard',
+        target: () => (isMobile() ? `${t('dash-charts')} > .card` : t('dash-charts')),
         title: 'Trends that update as you log',
         body: 'Training volume and calorie intake over time. Every workout and meal you log feeds straight into these charts.',
     },
     {
-        id: 'dash-recent', section: 'dashboard', route: '/dashboard', target: t('dash-recent'),
+        id: 'dash-recent', section: 'dashboard', route: '/dashboard',
+        target: () => (isMobile() ? [`${t('dash-recent')} .workout-item`, t('dash-recent')] : t('dash-recent')),
         title: 'Recent sessions',
         body: "Alex's latest workouts. The one you're about to build will show up at the top.",
     },
@@ -218,7 +221,9 @@ export const STEPS: TourStep[] = [
         body: () => `The ring jumped to **${tourData.todayCalories()} kcal** and protein is way up. Everything that uses this data updates too.`,
     },
     {
-        id: 'today-meals', section: 'nutrition', route: '/nutrition', target: t('today-meals'),
+        // Phones: the newest entry (the lunch just logged) rather than the whole list.
+        id: 'today-meals', section: 'nutrition', route: '/nutrition',
+        target: () => (isMobile() ? [`${t('today-meals')} .meal-item`, t('today-meals')] : t('today-meals')),
         title: "Lunch is in today's log",
         body: 'Each item shows its meal, portion and macros. Tap the bin icon to remove a mistake.',
     },
@@ -326,7 +331,8 @@ export const STEPS: TourStep[] = [
 
     // ── Body map ─────────────────────────────────────────────────────────────
     {
-        id: 'body-map', section: 'bodymap', route: '/body-map', target: t('body-map'),
+        id: 'body-map', section: 'bodymap', route: '/body-map',
+        target: () => (isMobile() ? [`${t('body-map')} .body-svg-container`, t('body-map')] : t('body-map')),
         title: 'Your training heat map',
         body: "Each muscle is coloured by how many sessions trained it in the last 30 days. Today's push session just counted for chest, shoulders and triceps.",
     },
@@ -382,14 +388,25 @@ export const STEPS: TourStep[] = [
 
     // ── Weight ───────────────────────────────────────────────────────────────
     {
-        id: 'weight-log', section: 'weight', route: '/weight-tracker', target: t('weight-form'),
+        id: 'weight-enter', section: 'weight', route: '/weight-tracker',
+        target: () => (isMobile() ? t('weight-input') : t('weight-form')),
         title: 'Log a weigh-in',
-        body: "Enter this morning's weight, **77.4 kg**, and tap **Log Weight**.",
+        body: "Enter this morning's weight: **77.4 kg**.",
+        action: {
+            done: () => Number(query<HTMLInputElement>(t('weight-input'))?.value) > 0,
+            doIt: async () => { await typeInto(t('weight-input'), '77.4'); },
+            autoAdvance: false,
+        },
+    },
+    {
+        id: 'weight-save', section: 'weight', route: '/weight-tracker', target: t('weight-submit'),
+        title: 'Save it',
+        body: 'Tap **Log Weight**. Your chart, weekly trend and insights update straight away.',
         action: {
             done: ctx => ctx.count('weight.logged') >= 1,
             doIt: async () => {
-                await typeInto(t('weight-input'), '77.4');
-                await sleep(200);
+                if (!(Number(query<HTMLInputElement>(t('weight-input'))?.value) > 0)) await typeInto(t('weight-input'), '77.4');
+                await sleep(150);
                 clickOn(t('weight-submit'));
             },
         },

@@ -16,9 +16,9 @@ const GuestBanner = () => {
     const [busy, setBusy] = useState(false);
 
     const tourButton =
-        status === 'idle' ? { label: 'Start tour', onClick: start }
-            : status === 'paused' ? { label: 'Resume tour', onClick: resume }
-                : status === 'completed' ? { label: 'Restart tour', onClick: () => { void restart(); } }
+        status === 'idle' ? { label: 'Start tour', short: 'Tour', onClick: start }
+            : status === 'paused' ? { label: 'Resume tour', short: 'Resume', onClick: resume }
+                : status === 'completed' ? { label: 'Restart tour', short: 'Tour', onClick: () => { void restart(); } }
                     : null;
 
     const confirmReset = async () => {
@@ -43,14 +43,18 @@ const GuestBanner = () => {
                 <div className="guest-banner-actions">
                     {tourButton && (
                         <button type="button" className="guest-banner-btn" onClick={tourButton.onClick}>
-                            <Play size={14} /> {tourButton.label}
+                            <Play size={14} />
+                            <span className="guest-banner-long">{tourButton.label}</span>
+                            <span className="guest-banner-short">{tourButton.short}</span>
                         </button>
                     )}
                     <button type="button" className="guest-banner-btn" onClick={() => setConfirm('reset')} title="Reset demo data">
                         <RotateCcw size={14} /> <span className="guest-banner-label">Reset</span>
                     </button>
                     <button type="button" className="guest-banner-btn guest-banner-btn--primary" onClick={createAccount}>
-                        <UserPlus size={14} /> <span>Create free account</span>
+                        <UserPlus size={14} />
+                        <span className="guest-banner-long">Create free account</span>
+                        <span className="guest-banner-short">Sign up</span>
                     </button>
                     <button type="button" className="guest-banner-btn" onClick={() => setConfirm('exit')} title="Exit demo">
                         <LogOut size={14} /> <span className="guest-banner-label">Exit</span>

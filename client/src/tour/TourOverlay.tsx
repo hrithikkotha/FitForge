@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import {
-    Check, ChevronLeft, ChevronRight, Dumbbell, Flame, LogIn, Play, Scale, Sparkles, Trophy, UserPlus, Utensils, X,
+    Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Dumbbell, Flame, LogIn, Play, Scale, Sparkles, Trophy, UserPlus, Utensils, X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { chooseDockSide, DOCK_EDGE, scrollIntoFreeRegion, type DockSide } from './mobileLayout';
 import { useTour } from './tourContext';
 import { SECTIONS, STEPS, type TourStep } from './tourSteps';
 import './tour.css';
@@ -16,8 +17,10 @@ interface Geometry {
     avoid: Rect | null;
     inModal: boolean;
     missing: boolean;
+    /** Phones only: which screen edge the card docks to for this target. */
+    side: DockSide;
 }
-const NO_TARGET: Geometry = { rect: null, avoid: null, inModal: false, missing: false };
+const NO_TARGET: Geometry = { rect: null, avoid: null, inModal: false, missing: false, side: 'bottom' };
 
 const toRect = (r: DOMRect): Rect => ({ top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) });
 
@@ -25,6 +28,8 @@ const PAD = 8;
 const MARGIN = 16;
 const MISSING_AFTER_MS = 6000;
 const MOBILE_QUERY = '(max-width: 767.98px)';
+/** Frames to wait after docking so reserved space (padding, resized sheets) is laid out before scrolling. */
+const SETTLE_FRAMES = 3;
 
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -41,7 +46,7 @@ const rich = (text: string): ReactNode =>
             ? <strong key={i}>{part.slice(2, -2)}</strong>
             : <Fragment key={i}>{part}</Fragment>);
 
-/** Brings `el` comfortably into view, clear of the fixed mobile header / bottom nav. */
+/** Desktop: brings `el` comfortably into view. */
 function ensureInView(el: Element) {
     const r = el.getBoundingClientRect();
     const topLimit = 72;
@@ -51,18 +56,29 @@ function ensureInView(el: Element) {
     el.scrollIntoView({ block: tall ? 'start' : 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 }
 
-/** Tracks the current step's target every frame (pages load, animate and re-render under us). */
-function useTargetGeometry(step: TourStep, active: boolean): Geometry {
+/**
+ * Tracks the current step's target every frame (pages load, animate and
+ * re-render under us). On phones it also picks the card's dock edge and
+ * scrolls the target into the space the card leaves free.
+ */
+function useTargetGeometry(step: TourStep, active: boolean, mobile: boolean, cardRef: RefObject<HTMLDivElement | null>): Geometry {
     const [geo, setGeo] = useState<Geometry>(NO_TARGET);
-
     const tracking = active && Boolean(step.target);
 
     useEffect(() => {
         if (!tracking) return;
         const startedAt = Date.now();
-        let scrolledFor: Element | null = null;
+        let trackedEl: Element | null = null;
+        let side: DockSide | null = null;
+        let settle = 0;          // frames left before the (re)positioning scroll
+        let plannedHeight = 0;   // card height the last scroll was planned for
         let lastKey = '';
         let raf = 0;
+
+        // The on-screen keyboard (or rotation) changes the free space: re-plan the scroll.
+        const replan = () => { settle = SETTLE_FRAMES; };
+        window.addEventListener('resize', replan);
+        window.visualViewport?.addEventListener('resize', replan);
 
         const tick = () => {
             let el: Element | null = null;
@@ -71,19 +87,38 @@ function useTargetGeometry(step: TourStep, active: boolean): Geometry {
                 const r = candidate?.getBoundingClientRect();
                 if (candidate && r && r.width > 0 && r.height > 0) { el = candidate; break; }
             }
+
+            if (el && el !== trackedEl) {
+                trackedEl = el;
+                side = null;
+                if (!mobile) ensureInView(el);
+            }
+
+            if (el && mobile) {
+                const cardHeight = cardRef.current?.offsetHeight ?? 0;
+                if (cardHeight > 0) {
+                    if (!side) {
+                        side = chooseDockSide(el, cardHeight);
+                        settle = SETTLE_FRAMES;
+                    } else if (Math.abs(cardHeight - plannedHeight) > 24 && settle === 0) {
+                        settle = SETTLE_FRAMES; // card collapsed / expanded
+                    }
+                    if (settle > 0 && --settle === 0) {
+                        plannedHeight = cardHeight;
+                        scrollIntoFreeRegion(el, side, cardHeight, !prefersReducedMotion());
+                    }
+                }
+            }
+
             let next: Geometry;
             if (el) {
-                if (scrolledFor !== el) {
-                    scrolledFor = el;
-                    ensureInView(el);
-                }
                 const modal = el.closest('.modal');
-                const rect = toRect(el.getBoundingClientRect());
                 next = {
-                    rect,
+                    rect: toRect(el.getBoundingClientRect()),
                     avoid: modal ? toRect(modal.getBoundingClientRect()) : null,
                     inModal: modal !== null,
                     missing: false,
+                    side: side ?? 'bottom',
                 };
             } else {
                 next = { ...NO_TARGET, missing: Date.now() - startedAt > MISSING_AFTER_MS };
@@ -96,8 +131,12 @@ function useTargetGeometry(step: TourStep, active: boolean): Geometry {
             raf = requestAnimationFrame(tick);
         };
         tick();
-        return () => cancelAnimationFrame(raf);
-    }, [step, tracking]);
+        return () => {
+            cancelAnimationFrame(raf);
+            window.removeEventListener('resize', replan);
+            window.visualViewport?.removeEventListener('resize', replan);
+        };
+    }, [step, tracking, mobile, cardRef]);
 
     return tracking ? geo : NO_TARGET;
 }
@@ -111,42 +150,55 @@ const holeFor = (rect: Rect): Rect => {
     return { top, left, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
 };
 
-/** Where the card goes: beside the target on desktop, docked top/bottom on phones. */
-function placeCard(hole: Rect | null, card: { width: number; height: number }, inModal: boolean, mobile: boolean): CSSProperties {
+/**
+ * Phones: a target taller than the free band would run under the docked card;
+ * end the spotlight at the card's edge so the two never overlap.
+ */
+function clipToFreeBand(hole: Rect, side: DockSide, cardHeight: number): Rect {
+    const gap = 6;
+    if (side === 'bottom') {
+        const limit = window.innerHeight - DOCK_EDGE - cardHeight - gap;
+        const bottom = Math.min(hole.top + hole.height, limit);
+        return bottom - hole.top < 48 ? hole : { ...hole, height: bottom - hole.top };
+    }
+    const limit = DOCK_EDGE + cardHeight + gap;
+    const top = Math.max(hole.top, limit);
+    const bottom = hole.top + hole.height;
+    return bottom - top < 48 ? hole : { ...hole, top, height: bottom - top };
+}
+
+/** Desktop: place the card beside the target (or the modal it lives in). */
+function placeCardDesktop(avoid: Rect | null, card: { width: number; height: number }): CSSProperties {
+    if (!avoid) return {};
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    if (!hole) return {};
-
-    if (mobile) {
-        const targetInLowerHalf = hole.top + hole.height / 2 > vh / 2;
-        return inModal || targetInLowerHalf
-            ? { top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }
-            : { bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' };
-    }
-
     const { width: w, height: h } = card;
     const clampX = (x: number) => Math.max(MARGIN, Math.min(x, vw - w - MARGIN));
     const clampY = (y: number) => Math.max(MARGIN, Math.min(y, vh - h - MARGIN));
-    const wide = hole.width > vw * 0.45;
+    const wide = avoid.width > vw * 0.45;
     const sides = wide ? ['bottom', 'top', 'right', 'left'] : ['right', 'left', 'bottom', 'top'];
 
     for (const side of sides) {
-        if (side === 'right' && hole.left + hole.width + MARGIN + w <= vw - MARGIN) {
-            return { left: hole.left + hole.width + MARGIN, top: clampY(hole.top + hole.height / 2 - h / 2) };
+        if (side === 'right' && avoid.left + avoid.width + MARGIN + w <= vw - MARGIN) {
+            return { left: avoid.left + avoid.width + MARGIN, top: clampY(avoid.top + avoid.height / 2 - h / 2) };
         }
-        if (side === 'left' && hole.left - MARGIN - w >= MARGIN) {
-            return { left: hole.left - MARGIN - w, top: clampY(hole.top + hole.height / 2 - h / 2) };
+        if (side === 'left' && avoid.left - MARGIN - w >= MARGIN) {
+            return { left: avoid.left - MARGIN - w, top: clampY(avoid.top + avoid.height / 2 - h / 2) };
         }
-        if (side === 'bottom' && hole.top + hole.height + MARGIN + h <= vh - MARGIN) {
-            return { top: hole.top + hole.height + MARGIN, left: clampX(hole.left + hole.width / 2 - w / 2) };
+        if (side === 'bottom' && avoid.top + avoid.height + MARGIN + h <= vh - MARGIN) {
+            return { top: avoid.top + avoid.height + MARGIN, left: clampX(avoid.left + avoid.width / 2 - w / 2) };
         }
-        if (side === 'top' && hole.top - MARGIN - h >= MARGIN) {
-            return { top: hole.top - MARGIN - h, left: clampX(hole.left + hole.width / 2 - w / 2) };
+        if (side === 'top' && avoid.top - MARGIN - h >= MARGIN) {
+            return { top: avoid.top - MARGIN - h, left: clampX(avoid.left + avoid.width / 2 - w / 2) };
         }
     }
     // Target fills the screen: park the card in a corner.
     return { right: 24, bottom: 24 };
 }
+
+const dockStyle = (side: DockSide): CSSProperties => (side === 'top'
+    ? { top: `calc(env(safe-area-inset-top, 0px) + ${DOCK_EDGE}px)` }
+    : { bottom: `calc(env(safe-area-inset-bottom, 0px) + ${DOCK_EDGE}px)` });
 
 const isTypingTarget = (el: EventTarget | null) =>
     el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
@@ -241,7 +293,15 @@ const ExitConfirmCard = () => {
     );
 };
 
-const StepCard = ({ missing }: { missing: boolean }) => {
+interface StepCardProps {
+    missing: boolean;
+    /** Phone layout: single-row footer, progress bar, minimise control. */
+    compact: boolean;
+    side: DockSide;
+    onCollapse: () => void;
+}
+
+const StepCard = ({ missing, compact, side, onCollapse }: StepCardProps) => {
     const {
         step, index, sectionIndex, sectionStep, sectionLength, actionDone, canNext, doingIt,
         next, back, skipSection, doIt, requestExit, exploreOnMyOwn,
@@ -250,6 +310,73 @@ const StepCard = ({ missing }: { missing: boolean }) => {
     const section = SECTIONS[sectionIndex];
     const isWelcome = step.section === 'welcome';
     const isLastBeforeFinish = STEPS[index + 1]?.section === 'finish';
+    const canDoIt = Boolean(step.action?.doIt) && !actionDone;
+
+    const doItButton = canDoIt && (
+        <button type="button" className={`tour-doit ${compact ? 'tour-doit--grow' : ''}`} onClick={() => { void doIt(); }} disabled={doingIt}>
+            <Sparkles size={14} /> {doingIt ? 'Working...' : (step.action?.doItLabel ?? 'Do it for me')}
+        </button>
+    );
+    const nextButton = (
+        <button
+            type="button"
+            className="btn btn-primary tour-next"
+            onClick={next}
+            disabled={!canNext}
+            title={canNext ? undefined : 'Finish this step first, or use “Do it for me”'}
+        >
+            {isLastBeforeFinish ? 'Finish' : 'Next'} <ChevronRight size={16} />
+        </button>
+    );
+
+    if (isWelcome) {
+        return (
+            <>
+                <div className="tour-head">
+                    <span className="tour-chip">{section.title}</span>
+                    <button type="button" className="tour-icon-btn" onClick={requestExit} aria-label="Exit tour"><X size={16} /></button>
+                </div>
+                <h3 id="tour-title" className="tour-title" tabIndex={-1}>{step.title}</h3>
+                <p id="tour-body" className="tour-body">{rich(body)}</p>
+                <div className="tour-footer">
+                    <button type="button" className="tour-btn-ghost" onClick={exploreOnMyOwn}>Explore on my own</button>
+                    <button type="button" className="btn btn-primary tour-next" onClick={next} autoFocus>
+                        <Play size={15} /> Start tour
+                    </button>
+                </div>
+            </>
+        );
+    }
+
+    if (compact) {
+        const progress = Math.round((index / (STEPS.length - 1)) * 100);
+        return (
+            <>
+                <div className="tour-progressbar" aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
+                <div className="tour-head">
+                    <span className="tour-chip">{section.title}</span>
+                    <span className="tour-progress" aria-label={`Section ${sectionIndex + 1} of ${SECTIONS.length}`}>
+                        {sectionIndex + 1}/{SECTIONS.length}
+                    </span>
+                    <button type="button" className="tour-link tour-skip" onClick={skipSection}>Skip</button>
+                    <button type="button" className="tour-icon-btn tour-icon-btn--push" onClick={onCollapse} aria-label="Minimise tour" aria-expanded="true">
+                        {side === 'bottom' ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
+                    </button>
+                    <button type="button" className="tour-icon-btn" onClick={requestExit} aria-label="Exit tour"><X size={16} /></button>
+                </div>
+                <h3 id="tour-title" className="tour-title" tabIndex={-1}>{step.title}</h3>
+                <p id="tour-body" className="tour-body">{rich(body)}</p>
+                {missing && <p className="tour-hint">This part of the page isn't showing yet. You can continue with Next.</p>}
+                <div className="tour-footer tour-footer--compact">
+                    <button type="button" className="tour-btn-ghost tour-btn-square" onClick={back} disabled={index === 0} aria-label="Back">
+                        <ChevronLeft size={18} />
+                    </button>
+                    {doItButton || (step.action && actionDone && <span className="tour-done-chip"><Check size={14} /> Done</span>)}
+                    {nextButton}
+                </div>
+            </>
+        );
+    }
 
     return (
         <>
@@ -276,39 +403,35 @@ const StepCard = ({ missing }: { missing: boolean }) => {
                     <span className="tour-action-status">
                         {actionDone ? <><Check size={14} /> Done</> : step.action.optional ? 'Optional' : 'Your turn'}
                     </span>
-                    {step.action.doIt && !actionDone && (
-                        <button type="button" className="tour-doit" onClick={() => { void doIt(); }} disabled={doingIt}>
-                            <Sparkles size={14} /> {doingIt ? 'Working...' : (step.action.doItLabel ?? 'Do it for me')}
-                        </button>
-                    )}
+                    {doItButton}
                 </div>
             )}
 
-            {isWelcome ? (
-                <div className="tour-footer">
-                    <button type="button" className="tour-btn-ghost" onClick={exploreOnMyOwn}>Explore on my own</button>
-                    <button type="button" className="btn btn-primary tour-next" onClick={next} autoFocus>
-                        <Play size={15} /> Start tour
-                    </button>
-                </div>
-            ) : (
-                <div className="tour-footer">
-                    <button type="button" className="tour-btn-ghost" onClick={back} disabled={index === 0}>
-                        <ChevronLeft size={16} /> Back
-                    </button>
-                    <button type="button" className="tour-link tour-skip" onClick={skipSection}>Skip section</button>
-                    <button
-                        type="button"
-                        className="btn btn-primary tour-next"
-                        onClick={next}
-                        disabled={!canNext}
-                        title={canNext ? undefined : 'Finish this step first, or use “Do it for me”'}
-                    >
-                        {isLastBeforeFinish ? 'Finish' : 'Next'} <ChevronRight size={16} />
-                    </button>
-                </div>
-            )}
+            <div className="tour-footer">
+                <button type="button" className="tour-btn-ghost" onClick={back} disabled={index === 0}>
+                    <ChevronLeft size={16} /> Back
+                </button>
+                <button type="button" className="tour-link tour-skip" onClick={skipSection}>Skip section</button>
+                {nextButton}
+            </div>
         </>
+    );
+};
+
+/** Phones: the minimised tour, a slim bar that keeps the page visible. */
+const PeekBar = ({ side, onExpand }: { side: DockSide; onExpand: () => void }) => {
+    const { step, index, canNext, next } = useTour();
+    return (
+        <div className="tour-peek">
+            <button type="button" className="tour-peek-expand" onClick={onExpand} aria-label="Show tour step" aria-expanded="false">
+                {side === 'bottom' ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                <span id="tour-title" className="tour-peek-title">{step.title}</span>
+                <span className="tour-peek-count">{index}/{STEPS.length - 1}</span>
+            </button>
+            <button type="button" className="btn btn-primary tour-next tour-next--icon" onClick={next} disabled={!canNext} aria-label="Next step">
+                <ChevronRight size={18} />
+            </button>
+        </div>
     );
 };
 
@@ -330,10 +453,15 @@ const TourOverlay = () => {
     const visible = status === 'running' || status === 'exit-confirm' || status === 'completed';
     const spotlightActive = status === 'running';
     const mobile = useIsMobile();
-    const geo = useTargetGeometry(step, spotlightActive);
     const cardRef = useRef<HTMLDivElement>(null);
+    const geo = useTargetGeometry(step, spotlightActive, mobile, cardRef);
     const [cardSize, setCardSize] = useState({ width: 360, height: 240 });
     const [nudging, setNudging] = useState(false);
+    // Minimised state belongs to one step; every new step opens expanded.
+    const [collapsedStep, setCollapsedStep] = useState<string | null>(null);
+    const collapsed = mobile && spotlightActive && collapsedStep === step.id;
+    const stepIdRef = useRef(step.id);
+    useLayoutEffect(() => { stepIdRef.current = step.id; }, [step.id]);
 
     // Clicking outside the spotlight gives the card a little shake instead of doing nothing.
     useEffect(() => {
@@ -342,7 +470,7 @@ const TourOverlay = () => {
         return () => clearTimeout(id);
     }, [nudging]);
 
-    // Measure the card for placement.
+    // Measure the card for placement and reserved space.
     useLayoutEffect(() => {
         const el = cardRef.current;
         if (!el) return;
@@ -350,6 +478,45 @@ const TourOverlay = () => {
         ro.observe(el);
         return () => ro.disconnect();
     }, [visible, status]);
+
+    // Phones: reserve room for the docked card so pages and sheets can make space for it.
+    const dockedOnPhone = mobile && spotlightActive && geo.rect !== null;
+    useEffect(() => {
+        const root = document.documentElement;
+        if (!dockedOnPhone) return;
+        root.classList.add('tour-mobile');
+        root.dataset.tourDock = geo.side;
+        root.style.setProperty('--tour-reserve', `${cardSize.height + DOCK_EDGE * 2}px`);
+        return () => {
+            root.classList.remove('tour-mobile');
+            delete root.dataset.tourDock;
+            root.style.removeProperty('--tour-reserve');
+        };
+    }, [dockedOnPhone, geo.side, cardSize.height]);
+
+    // Phones: get out of the way while the guest types into the page (the keyboard eats half the screen).
+    useEffect(() => {
+        if (!mobile || !spotlightActive) return;
+        const onFocusIn = (e: FocusEvent) => {
+            if (isTypingTarget(e.target) && !cardRef.current?.contains(e.target as Node)) setCollapsedStep(stepIdRef.current);
+        };
+        let expandTimer: ReturnType<typeof setTimeout> | undefined;
+        const onFocusOut = (e: FocusEvent) => {
+            if (!isTypingTarget(e.target) || cardRef.current?.contains(e.relatedTarget as Node | null)) return;
+            // Deferred so a tap on the minimised bar (e.g. Next) lands before the card re-expands.
+            clearTimeout(expandTimer);
+            expandTimer = setTimeout(() => {
+                if (!isTypingTarget(document.activeElement)) setCollapsedStep(null);
+            }, 300);
+        };
+        document.addEventListener('focusin', onFocusIn);
+        document.addEventListener('focusout', onFocusOut);
+        return () => {
+            clearTimeout(expandTimer);
+            document.removeEventListener('focusin', onFocusIn);
+            document.removeEventListener('focusout', onFocusOut);
+        };
+    }, [mobile, spotlightActive]);
 
     // Move focus to the new step's heading, unless the guest is typing into the page.
     useEffect(() => {
@@ -378,15 +545,18 @@ const TourOverlay = () => {
     if (status === 'paused') return <ResumePill />;
     if (!visible) return null;
 
-    const hole = spotlightActive && geo.rect ? holeFor(geo.rect) : null;
+    let hole = spotlightActive && geo.rect ? holeFor(geo.rect) : null;
+    if (hole && mobile && !collapsed) hole = clipToFreeBand(hole, geo.side, cardSize.height);
     const centered = !hole;
     const interactive = Boolean(step.action) || Boolean(step.interactive);
-    const avoid = hole && geo.avoid ? holeFor(geo.avoid) : hole;
-    const position = placeCard(avoid, cardSize, geo.inModal, mobile);
+    let position: CSSProperties | undefined;
+    if (!centered) {
+        position = mobile ? dockStyle(geo.side) : placeCardDesktop(geo.avoid ? holeFor(geo.avoid) : hole, cardSize);
+    }
     const bump = () => setNudging(true);
 
     return createPortal(
-        <div className="tour-root">
+        <div className={`tour-root ${mobile ? 'tour-root--mobile' : ''}`}>
             {hole ? (
                 <>
                     <div className="tour-spot" style={hole} aria-hidden="true" />
@@ -400,20 +570,29 @@ const TourOverlay = () => {
                 className={[
                     'tour-card',
                     centered ? 'tour-card--center' : '',
-                    mobile && !centered ? 'tour-card--docked' : '',
+                    mobile && !centered ? `tour-card--docked tour-card--dock-${geo.side}` : '',
+                    collapsed ? 'tour-card--collapsed' : '',
                     nudging ? 'tour-card--nudge' : '',
                     status === 'completed' ? 'tour-card--finish' : '',
                 ].join(' ')}
-                style={centered ? undefined : position}
+                style={position}
                 role="dialog"
                 aria-modal="false"
                 aria-labelledby="tour-title"
-                aria-describedby="tour-body"
+                aria-describedby={collapsed ? undefined : 'tour-body'}
             >
                 <div aria-live="polite" className="tour-live">
                     {status === 'completed' ? <CompletionCard />
                         : status === 'exit-confirm' ? <ExitConfirmCard />
-                            : <StepCard missing={geo.missing} />}
+                            : collapsed ? <PeekBar side={geo.side} onExpand={() => setCollapsedStep(null)} />
+                                : (
+                                    <StepCard
+                                        missing={geo.missing}
+                                        compact={mobile}
+                                        side={geo.side}
+                                        onCollapse={() => setCollapsedStep(step.id)}
+                                    />
+                                )}
                 </div>
             </div>
         </div>,
