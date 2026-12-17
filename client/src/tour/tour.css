@@ -175,24 +175,88 @@
   .guest-banner { margin-right: 80px; }
 }
 
-/* ── Mobile ── */
-@media (max-width: 767.98px) {
-  .tour-card { padding: 14px 16px 12px; border-radius: var(--radius-md); }
-  .tour-card--center, .tour-card--finish { width: calc(100vw - 24px); }
-  .tour-title { font-size: 1rem; }
-  .tour-body { font-size: .85rem; margin-bottom: 10px; }
-  .tour-resume-pill { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
-  .guest-banner { margin: -4px 0 16px; top: 64px; }
-  .guest-banner-extra, .guest-banner-label { display: none; }
-  .guest-banner-btn { padding: 6px 10px; min-height: 36px; }
-}
+/* ── Phones ──────────────────────────────────────────────────────────────────
+   The card becomes a compact sheet docked to the edge the layout planner picks
+   (mobileLayout.ts). Space for it is reserved so the page / bottom-sheet modals
+   can scroll the highlighted feature clear of it. */
+.tour-progressbar, .tour-peek, .guest-banner-short { display: none; }
 
-@media (max-width: 380px) {
-  .tour-skip { display: none; }
+@media (max-width: 767.98px) {
+  :root { --tour-dim: rgba(6, 6, 12, 0.5); }
+  :root[data-theme="alternate"] { --tour-dim: rgba(42, 32, 22, 0.34); }
+
+  .tour-card { padding: 14px 14px 12px; border-radius: 20px; }
+  .tour-card--docked { left: 10px; right: 10px; width: auto; max-width: none; max-height: 46dvh; animation: tour-sheet-in .24s ease-out; }
+  .tour-card--dock-top { animation-name: tour-sheet-in-top; }
+
+  .tour-progressbar {
+    display: block; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--bg-hover); border-radius: 20px 20px 0 0; overflow: hidden;
+  }
+  .tour-progressbar span { display: block; height: 100%; background: var(--accent-primary); transition: width .3s ease; }
+
+  .tour-card--docked .tour-head { gap: 6px; margin-bottom: 6px; }
+  .tour-card--docked .tour-icon-btn { margin-left: 0; width: 34px; height: 34px; }
+  .tour-card--docked .tour-icon-btn--push { margin-left: auto; }
+  .tour-card--docked .tour-skip { font-size: .76rem; min-height: 32px; padding: 2px 6px; }
+  .tour-chip { font-size: .64rem; padding: 2px 8px; }
+  .tour-title { font-size: .98rem; margin-bottom: 4px; }
+  .tour-body { font-size: .84rem; line-height: 1.45; margin-bottom: 10px; }
+
+  .tour-footer--compact { gap: 8px; }
+  .tour-btn-square {
+    width: 42px; height: 42px; min-height: 42px; padding: 0; justify-content: center; flex-shrink: 0;
+    border: 1px solid var(--border-color); border-radius: 14px;
+  }
+  .tour-doit--grow { flex: 1; justify-content: center; min-height: 42px; }
+  .tour-done-chip {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    color: var(--accent-success); font-weight: 700; font-size: .82rem;
+  }
+  .tour-footer--compact .tour-next { margin-left: auto; min-height: 42px; padding: 8px 14px; flex-shrink: 0; }
+
+  /* Minimised: a slim bar so the page stays visible (auto while typing) */
+  .tour-card--collapsed { padding: 5px 5px 5px 4px; border-radius: 18px; }
+  .tour-peek { display: flex; align-items: center; gap: 4px; }
+  .tour-peek-expand {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 42px;
+    padding: 4px 8px; background: none; color: var(--text-primary); text-align: left; border-radius: 14px;
+  }
+  .tour-peek-title {
+    flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-family: 'Nunito', sans-serif; font-weight: 800; font-size: .9rem;
+  }
+  .tour-peek-count { font-size: .72rem; font-weight: 700; color: var(--text-muted); flex-shrink: 0; }
+  .tour-next--icon { width: 46px; height: 42px; min-height: 42px; padding: 0; justify-content: center; border-radius: 14px; flex-shrink: 0; }
+
+  /* Welcome / exit / finish: bottom sheets, like the app's own modals */
+  .tour-card--center {
+    top: auto; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+    width: auto; transform: none; animation: tour-sheet-in .28s cubic-bezier(.32, .72, 0, 1);
+  }
+  .tour-card--finish { width: auto; }
+  .tour-card--finish .tour-recap li { padding: 6px 0; font-size: .82rem; }
+
+  .tour-resume-pill { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Reserved space while the spotlight runs */
+  html.tour-mobile .guest-banner { display: none; }
+  html.tour-mobile[data-tour-dock="bottom"] .app-main { padding-bottom: calc(var(--tour-reserve, 0px) + 24px) !important; }
+  html.tour-mobile[data-tour-dock="top"] .modal { max-height: calc(100dvh - var(--tour-reserve, 0px) - 4px) !important; }
+
+  /* Demo banner: one compact row */
+  .guest-banner { margin: -4px 0 14px; top: 64px; flex-wrap: nowrap; gap: 6px; padding: 6px 6px 6px 8px; border-radius: 16px; }
+  .guest-banner-text { display: none; }
+  .guest-banner-actions { flex: 1; justify-content: flex-end; flex-wrap: nowrap; gap: 5px; }
+  .guest-banner-btn { padding: 6px 10px; min-height: 36px; white-space: nowrap; }
+  .guest-banner-label, .guest-banner-long { display: none; }
+  .guest-banner-short { display: inline; }
 }
 
 /* ── Motion ── */
 @keyframes tour-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tour-sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes tour-sheet-in-top { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
 @keyframes tour-card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes tour-center-in { from { opacity: 0; transform: translate(-50%, -46%); } to { opacity: 1; transform: translate(-50%, -50%); } }
 @keyframes tour-pulse {
@@ -204,5 +268,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tour-spot, .tour-card, .tour-card--center, .tour-resume-pill, .tour-backdrop { animation: none; transition: none; }
+  .tour-spot, .tour-card, .tour-card--center, .tour-card--docked, .tour-resume-pill, .tour-backdrop, .tour-progressbar span { animation: none; transition: none; }
 }
