@@ -3,6 +3,7 @@ import { ShieldCheck, KeyRound, UserCog, Trash2, Mail } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import API from '../api/axios';
 import { useToast, ToastContainer } from '../components/Toast';
+import GuestLockedNotice from '../components/GuestLockedNotice';
 
 type Purpose = 'change_password' | 'change_username' | 'reset_data';
 
@@ -25,7 +26,7 @@ const initialCard = (): CardState => ({
 });
 
 const SettingsPage = () => {
-    const { user, logout, setLocalUser } = useAuth();
+    const { user, logout, setLocalUser, isGuest } = useAuth();
     const { toasts, show, dismiss } = useToast();
 
     // Username card
@@ -147,6 +148,20 @@ const SettingsPage = () => {
     };
 
     const canResetData = user?.role === 'user';
+
+    if (isGuest) {
+        return (
+            <div className="settings-page">
+                <div className="settings-header">
+                    <h1><ShieldCheck size={28} /> Account Settings</h1>
+                </div>
+                <GuestLockedNotice
+                    title="Account security lives here"
+                    message="Changing your username or password and resetting your data are protected by one-time codes sent to your email, so they need a real account."
+                />
+            </div>
+        );
+    }
 
     return (
         <div className="settings-page">

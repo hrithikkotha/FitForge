@@ -96,7 +96,7 @@ async function gatherUserData(userId) {
 
     const [user, recentWorkouts, recentMeals, weekMeals] = await Promise.all([
         User.findById(userId)
-            .select('weight height age dailyCalorieGoal displayName username')
+            .select('currentWeight height age dailyCalorieGoal displayName username')
             .lean(),
         WorkoutSession.find({ userId, date: { $gte: thirtyDaysAgo } })
             .sort({ date: -1 })
@@ -227,7 +227,7 @@ function buildChatSystemPrompt(userData, exerciseList, foodList) {
     const needsActionSection = !!(exerciseList || foodList);
 
     // Compute the user's estimated protein target (1g per lb bodyweight for muscle building)
-    const weightKg = p.weight || 70;
+    const weightKg = p.currentWeight || 70;
     const weightLbs = Math.round(weightKg * 2.205);
     const proteinTarget = Math.round(weightLbs * 1.0); // 1g/lb = muscle building baseline
     const calorieGoal = p.dailyCalorieGoal || 2000;

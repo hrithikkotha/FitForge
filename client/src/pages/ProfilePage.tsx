@@ -4,7 +4,7 @@ import { Save } from 'lucide-react';
 import { useToast, ToastContainer } from '../components/Toast';
 
 const ProfilePage = () => {
-    const { user, updateProfile, logout } = useAuth();
+    const { user, updateProfile, logout, isGuest } = useAuth();
     const [displayName, setDisplayName] = useState(user?.displayName || '');
     const [currentWeight, setCurrentWeight] = useState(String(user?.currentWeight || ''));
     const [goalWeight, setGoalWeight] = useState(String(user?.goalWeight || ''));
@@ -106,7 +106,7 @@ const ProfilePage = () => {
                         @{user?.username}
                     </p>
                     <button className="btn btn-danger" onClick={logout} style={{ marginTop: 24, width: '100%', justifyContent: 'center' }}>
-                        Logout
+                        {isGuest ? 'Exit demo' : 'Logout'}
                     </button>
                 </div>
 
@@ -205,7 +205,7 @@ const ProfilePage = () => {
                     </div>
 
                     {currentWeight && height && age && (
-                        <div style={{
+                        <div data-tour="profile-recommended" style={{
                             marginTop: 16,
                             padding: 16,
                             background: 'rgba(56, 189, 248, 0.1)',

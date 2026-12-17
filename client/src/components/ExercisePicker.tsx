@@ -55,7 +55,7 @@ const ExercisePicker = ({ exercises, onSelect, onClose }: ExercisePickerProps) =
 
     return (
         <div className="modal-overlay" onClick={onClose}>
-            <div className="modal exercise-picker-modal" onClick={e => e.stopPropagation()}>
+            <div className="modal exercise-picker-modal" data-tour="exercise-picker" onClick={e => e.stopPropagation()}>
                 {/* Header */}
                 <div className="modal-header" style={{ marginBottom: 16 }}>
                     <h3>Select Exercise</h3>
@@ -80,6 +80,7 @@ const ExercisePicker = ({ exercises, onSelect, onClose }: ExercisePickerProps) =
                     <input
                         type="text"
                         className="form-input"
+                        data-tour="exercise-search"
                         placeholder="Search exercises..."
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}
@@ -135,6 +136,8 @@ const ExercisePicker = ({ exercises, onSelect, onClose }: ExercisePickerProps) =
                                                 <button
                                                     key={ex._id}
                                                     className="exercise-picker-item"
+                                                    data-tour="exercise-option"
+                                                    data-tour-key={ex.name}
                                                     onClick={() => handleSelectExercise(ex._id)}
                                                 >
                                                     <div style={{ flex: 1 }}>

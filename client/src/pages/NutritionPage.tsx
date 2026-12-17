@@ -9,6 +9,7 @@ import { useToast, ToastContainer } from '../components/Toast';
 import PageLoader from '../components/PageLoader';
 import DatePicker from '../components/DatePicker';
 import VoiceAssistant from '../components/VoiceAssistant';
+import { localDateStr, localDayRangeISO, toEntryDateISO } from '../utils/date';
 
 interface FoodItem {
     _id: string;
@@ -120,7 +121,7 @@ function MealScoreCard({ meals }: { meals: any[] }) {
     if (meals.length === 0) return null;
 
     return (
-        <div className="card" style={{
+        <div className="card" data-tour="meal-score" style={{
             background: 'var(--bg-elevated)',
             border: `1px solid ${score.color}22`,
             position: 'relative', overflow: 'hidden'
@@ -234,7 +235,7 @@ const NutritionPage = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedFoods, setSelectedFoods] = useState<Array<{ food: FoodItem; quantity: string }>>([]);
     const [mealType, setMealType] = useState('lunch');
-    const [mealDate, setMealDate] = useState(new Date().toISOString().split('T')[0]);
+    const [mealDate, setMealDate] = useState(localDateStr);
     const [deleteMealId, setDeleteMealId] = useState<string | null>(null);
     const [showCustomMealModal, setShowCustomMealModal] = useState(false);
     const [customFood, setCustomFood] = useState({ name: '', calories: '', protein: '', carbs: '', fat: '', servingUnit: 'g', gramsPerServing: '1' });
@@ -247,10 +248,8 @@ const NutritionPage = () => {
     const [pageLoading, setPageLoading] = useState(true);
 
     // ✅ P2-11: Add date range filter to prevent unbounded data loading
-    const [dateRange] = useState({
-        from: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        to: new Date().toISOString().split('T')[0]
-    });
+    // Local-day bounds so entries logged today are always inside the window
+    const [dateRange] = useState(() => localDayRangeISO(30));
     // Note: setDateRange can be added later for UI controls to change date range
 
     useEffect(() => { loadData(); }, [dateRange.from, dateRange.to]);
@@ -289,7 +288,7 @@ const NutritionPage = () => {
         try {
             const mealPromises = selectedFoods.map(item =>
                 API.post('/meals', {
-                    date: new Date(mealDate).toISOString(),
+                    date: toEntryDateISO(mealDate),
                     mealType,
                     foodItemId: item.food._id,
                     quantity: parseFloat(item.quantity) || 1,
@@ -458,7 +457,7 @@ const NutritionPage = () => {
     const todayFat = todayMeals.reduce((s, m) => s + (m.fat || 0), 0);
     const calGoal = user?.dailyCalorieGoal || 2000;
     const calPercent = Math.min((todayCals / calGoal) * 100, 100);
-    const weightKg = (user as any)?.weight || 70;
+    const weightKg = user?.currentWeight || 70;
 
     const filteredFoods = foods.filter(f => f.name.toLowerCase().includes(searchTerm.toLowerCase()));
     const filteredRecipeFoods = foods.filter(f => f.name.toLowerCase().includes(recipeSearchTerm.toLowerCase()));
@@ -487,10 +486,10 @@ const NutritionPage = () => {
                     <p className="text-secondary">Log meals and track your macros</p>
                 </div>
                 <div style={{ display: 'flex', gap: '10px' }}>
-                    <button className="btn btn-secondary" onClick={() => { closeCustomMealModal(); setShowCustomMealModal(true); }}>
+                    <button className="btn btn-secondary" data-tour="custom-meal-btn" onClick={() => { closeCustomMealModal(); setShowCustomMealModal(true); }}>
                         <Plus size={18} /> Custom Meal
                     </button>
-                    <button className="btn btn-primary" onClick={() => setShowModal(true)}>
+                    <button className="btn btn-primary" data-tour="nutri-log-btn" onClick={() => setShowModal(true)}>
                         <Plus size={18} /> Log Meal
                     </button>
                 </div>
@@ -498,7 +497,7 @@ const NutritionPage = () => {
 
             <div className="page-grid-sidebar" style={{ marginBottom: 24 }}>
                 {/* Calorie Ring */}
-                <div className="card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                <div className="card" data-tour="nutri-ring" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                     <h3 style={{ marginBottom: 16, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Today's Calories</h3>
                     <div style={{ position: 'relative', width: 200, height: 200 }}>
                         <svg width="200" height="200" viewBox="0 0 200 200">
@@ -540,7 +539,7 @@ const NutritionPage = () => {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     <MealScoreCard meals={todayMeals} />
 
-                    <div className="card">
+                    <div className="card" data-tour="today-meals">
                         <div className="card-header"><h3>Today's Meals</h3></div>
                         {todayMeals.length > 0 ? (
                             todayMeals.map(m => (
@@ -638,7 +637,7 @@ const NutritionPage = () => {
             {/* Log Meal Modal */}
             {showModal && (
                 <div className="modal-overlay" onClick={() => setShowModal(false)}>
-                    <div className="modal" onClick={e => e.stopPropagation()}>
+                    <div className="modal" data-tour="meal-modal" onClick={e => e.stopPropagation()}>
                         <div className="modal-header">
                             <h3>Log Meal</h3>
                             <button className="btn-icon" onClick={() => setShowModal(false)}><X size={18} /></button>
@@ -650,7 +649,7 @@ const NutritionPage = () => {
                             </div>
                             <div className="form-group">
                                 <label>Meal Type</label>
-                                <select className="form-input" value={mealType} onChange={e => setMealType(e.target.value)}>
+                                <select className="form-input" data-tour="meal-type" value={mealType} onChange={e => setMealType(e.target.value)}>
                                     <option value="breakfast">Breakfast</option>
                                     <option value="lunch">Lunch</option>
                                     <option value="dinner">Dinner</option>
@@ -663,7 +662,7 @@ const NutritionPage = () => {
                             <div style={{ position: 'relative', display: 'flex', gap: '8px' }}>
                                 <div style={{ position: 'relative', flex: 1 }}>
                                     <Search size={16} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--text-muted)' }} />
-                                    <input className="form-input" style={{ paddingLeft: 36 }} placeholder="Search 350+ foods..."
+                                    <input className="form-input" data-tour="food-search" style={{ paddingLeft: 36 }} placeholder="Search 350+ foods..."
                                         type="search" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" autoCapitalize="none"
                                         value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
                                 </div>
@@ -686,6 +685,8 @@ const NutritionPage = () => {
                                     const isSelected = selectedFoods.some(sf => sf.food._id === f._id);
                                     return (
                                         <div key={f._id}
+                                            data-tour="food-result"
+                                            data-tour-key={f._id}
                                             onClick={() => {
                                                 if (!isSelected) {
                                                     const defaultQty = f.servingUnit === 'g' || f.servingUnit === 'ml' ? '100' : '1';
@@ -734,7 +735,7 @@ const NutritionPage = () => {
                                         const fatG = item.food.fatPer100g * mult;
 
                                         return (
-                                            <div key={idx} style={{
+                                            <div key={idx} data-tour="selected-food" style={{
                                                 marginBottom: idx === selectedFoods.length - 1 ? 0 : 16,
                                                 paddingBottom: idx === selectedFoods.length - 1 ? 0 : 16,
                                                 borderBottom: idx === selectedFoods.length - 1 ? 'none' : '1px solid var(--bg-secondary)'
@@ -751,6 +752,7 @@ const NutritionPage = () => {
                                                                     inputMode="decimal"
                                                                     min="0"
                                                                     step={item.food.servingUnit === 'g' || item.food.servingUnit === 'ml' ? '10' : '1'}
+                                                                    data-tour="selected-food-qty"
                                                                     className="form-input"
                                                                     style={{
                                                                         width: 90,
@@ -870,7 +872,7 @@ const NutritionPage = () => {
                         )}
                         <div className="modal-actions">
                             <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
-                            <button className="btn btn-primary" onClick={saveMeal} disabled={selectedFoods.length === 0}>
+                            <button className="btn btn-primary" data-tour="meal-save" onClick={saveMeal} disabled={selectedFoods.length === 0}>
                                 Save {selectedFoods.length > 0 ? `(${selectedFoods.length})` : 'Meal'}
                             </button>
                         </div>

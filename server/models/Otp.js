@@ -13,7 +13,7 @@ const otpSchema = new mongoose.Schema({
     purpose: {
         type: String,
         required: true,
-        enum: ['signup', 'change_password', 'change_username', 'reset_data'],
+        enum: ['signup', 'change_password', 'change_username', 'reset_data', 'reset_password'],
     },
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     payload: { type: mongoose.Schema.Types.Mixed, default: null },

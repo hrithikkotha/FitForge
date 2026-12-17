@@ -21,7 +21,7 @@ const BottomNav = ({ items }: BottomNavProps) => {
     // Useful when a single feature should be the primary CTA on mobile.
     const heroIndex = items.length % 2 === 1 ? Math.floor(items.length / 2) : -1;
     return (
-        <nav className="bottom-nav" aria-label="Primary">
+        <nav className="bottom-nav" aria-label="Primary" data-tour="nav-bottom">
             {items.map(({ to, label, Icon }, i) => {
                 const isHero = i === heroIndex;
                 return (

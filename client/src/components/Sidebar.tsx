@@ -12,7 +12,7 @@ interface SidebarProps {
 }
 
 const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
-    const { user, logout } = useAuth();
+    const { user, logout, isGuest } = useAuth();
     const navigate = useNavigate();
     const [showLogoutModal, setShowLogoutModal] = useState(false);
 
@@ -48,14 +48,16 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                         <div className="logout-modal-icon">
                             <LogOut size={24} />
                         </div>
-                        <h3>Log Out?</h3>
-                        <p>You'll be returned to the sign-in page. Any unsaved progress may be lost.</p>
+                        <h3>{isGuest ? 'Leave the demo?' : 'Log Out?'}</h3>
+                        <p>{isGuest
+                            ? "Everything you tried in the demo will be cleared. You can create a free account on the next screen."
+                            : "You'll be returned to the sign-in page. Any unsaved progress may be lost."}</p>
                         <div className="logout-modal-actions">
                             <button className="btn btn-secondary" onClick={() => setShowLogoutModal(false)}>
                                 Cancel
                             </button>
                             <button className="btn btn-danger" onClick={confirmLogout}>
-                                <LogOut size={15} /> Log Out
+                                <LogOut size={15} /> {isGuest ? 'Exit demo' : 'Log Out'}
                             </button>
                         </div>
                     </div>
@@ -76,7 +78,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                     <h1>FitForge</h1>
                 </div>
 
-                <nav className="sidebar-nav">
+                <nav className="sidebar-nav" data-tour="nav-sidebar">
                     {navItems.map(item => (
                         <NavLink
                             key={item.path}
@@ -93,13 +95,13 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                 </nav>
 
                 <div className="sidebar-footer">
-                    <div className="sidebar-user" onClick={() => setShowLogoutModal(true)} title="Click to logout">
+                    <div className="sidebar-user" onClick={() => setShowLogoutModal(true)} title={isGuest ? 'Exit the demo' : 'Click to logout'}>
                         <div className="user-avatar">
                             {user?.displayName?.charAt(0).toUpperCase() || 'U'}
                         </div>
                         <div className="user-info">
                             <div className="name">{user?.displayName || user?.username}</div>
-                            <div className="email">{user?.email}</div>
+                            <div className="email">{isGuest ? 'Demo account · click to exit' : user?.email}</div>
                         </div>
                         <LogOut size={16} style={{ color: 'var(--text-secondary)' }} />
                     </div>

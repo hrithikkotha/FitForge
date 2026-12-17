@@ -30,6 +30,7 @@ const PURPOSE_COPY = {
     signup: { subject: 'Verify your email', heading: 'Welcome to FitForge!', body: 'Use the code below to finish creating your account.' },
     change_password: { subject: 'Confirm password change', heading: 'Password change requested', body: 'Use the code below to confirm changing your password.' },
     change_username: { subject: 'Confirm username change', heading: 'Username change requested', body: 'Use the code below to confirm changing your username.' },
+    reset_password: { subject: 'Reset your password', heading: 'Password reset requested', body: 'Use the code below to choose a new password for your account.' },
     reset_data: { subject: 'Confirm data reset', heading: 'Data reset requested', body: 'Use the code below to confirm wiping all of your workout & nutrition history. This cannot be undone.' },
 };
 

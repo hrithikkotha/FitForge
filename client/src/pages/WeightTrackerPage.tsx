@@ -143,7 +143,7 @@ const WeightTrackerPage = () => {
             </div>
 
             {/* Quick Weight Entry */}
-            <div className="card" style={{ marginBottom: 24 }}>
+            <div className="card" data-tour="weight-form" style={{ marginBottom: 24 }}>
                 <div className="card-header">
                     <h3>Log Today's Weight</h3>
                     {daysLogged > 0 && trend.length > 0 && (
@@ -161,6 +161,7 @@ const WeightTrackerPage = () => {
                                 inputMode="decimal"
                                 step="0.1"
                                 className="form-input"
+                                data-tour="weight-input"
                                 value={weight}
                                 onChange={e => setWeight(e.target.value)}
                                 placeholder="72.5"
@@ -196,6 +197,7 @@ const WeightTrackerPage = () => {
                     <button
                         type="submit"
                         className="btn btn-primary"
+                        data-tour="weight-submit"
                         disabled={submitting}
                         style={{ marginTop: 8 }}
                     >
@@ -205,7 +207,7 @@ const WeightTrackerPage = () => {
             </div>
 
             {/* Stats Cards */}
-            <div className="card-grid" style={{ marginBottom: 24 }}>
+            <div className="card-grid" data-tour="weight-stats" style={{ marginBottom: 24 }}>
                 <div className="stat-card">
                     <div className="stat-icon blue">
                         <Scale size={24} />
@@ -264,7 +266,7 @@ const WeightTrackerPage = () => {
             {/* Charts */}
             {trend.length > 0 ? (
                 <div className="page-grid-2" style={{ marginBottom: 24 }}>
-                    <div className="card">
+                    <div className="card" data-tour="weight-trend">
                         <div className="card-header">
                             <h3>Weight Trend</h3>
                         </div>
@@ -389,7 +391,7 @@ const WeightTrackerPage = () => {
 
             {/* Insights Panel */}
             {daysLogged > 0 && (
-                <div className="card">
+                <div className="card" data-tour="weight-insights">
                     <div className="card-header">
                         <h3>Progress Insights</h3>
                     </div>
