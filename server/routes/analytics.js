@@ -147,7 +147,10 @@ router.get('/muscle/:muscleGroup', protect, async (req, res) => {
             totalReps,
             totalVolume,
             totalDuration,
-            lastTrained: sessionDates.length > 0 ? sessionDates[0] : null,
+            // $group does not preserve the earlier $sort, so take the max explicitly
+            lastTrained: sessionDates.length > 0
+                ? new Date(Math.max(...sessionDates.map(d => new Date(d).getTime())))
+                : null,
             topExercises,
             sessionDates,
         };

@@ -41,7 +41,12 @@ const buildUserResponse = (user, token) => ({
     username: user.username,
     email: user.email,
     displayName: user.displayName,
-    weight: user.weight,
+    currentWeight: user.currentWeight,
+    goalWeight: user.goalWeight,
+    weightGoalType: user.weightGoalType,
+    targetWeeklyChange: user.targetWeeklyChange,
+    activityLevel: user.activityLevel,
+    gender: user.gender,
     height: user.height,
     age: user.age,
     dailyCalorieGoal: user.dailyCalorieGoal,
@@ -322,8 +327,12 @@ router.post('/login', authLimiter, async (req, res) => {
     }
 });
 
-// ── Forgot Password: request password reset ────────────────────────────────
-router.post('/forgot-password', authLimiter, async (req, res) => {
+// ── Forgot Password: step 1 — email a reset code ───────────────────────────
+// Always answers with the same generic message so the endpoint cannot be
+// used to discover which emails have accounts.
+const RESET_REQUEST_MSG = 'If that email belongs to an account, we sent a 6-digit reset code to it.';
+
+router.post('/forgot-password', otpLimiter, async (req, res) => {
     try {
         const { email } = req.body;
         if (!email || !isValidEmail(email)) {
@@ -331,24 +340,27 @@ router.post('/forgot-password', authLimiter, async (req, res) => {
         }
 
         const user = await User.findOne({ email: email.toLowerCase() });
-        if (!user) {
-            // Return success even if user doesn't exist (security best practice)
-            return res.json({ message: 'If that email exists in our system, you can now reset your password.' });
+        if (user) {
+            const code = await issueOtp({ email, purpose: 'reset_password', userId: user._id });
+            await trySendOtp({ to: email, code, purpose: 'reset_password' });
         }
 
-        res.json({ message: 'If that email exists in our system, you can now reset your password.' });
+        res.json({ message: RESET_REQUEST_MSG, ttlMinutes: OTP_TTL_MIN });
     } catch (error) {
         res.status(error.status || 500).json({ message: error.message });
     }
 });
 
-// ── Reset Password: set new password ───────────────────────────────────────
+// ── Forgot Password: step 2 — verify code and set new password ─────────────
 router.post('/reset-password', authLimiter, async (req, res) => {
     try {
-        const { email, newPassword, confirmPassword } = req.body;
+        const { email, code, newPassword, confirmPassword } = req.body;
 
         if (!email || !isValidEmail(email)) {
             return res.status(400).json({ message: 'Valid email is required' });
+        }
+        if (!code) {
+            return res.status(400).json({ message: 'Verification code is required' });
         }
         if (!newPassword || !confirmPassword) {
             return res.status(400).json({ message: 'New password and confirmation are required' });
@@ -360,9 +372,13 @@ router.post('/reset-password', authLimiter, async (req, res) => {
             return res.status(400).json({ message: 'Password must be at least 6 characters' });
         }
 
-        const user = await User.findOne({ email: email.toLowerCase() });
+        // Throws (400/429) for a missing, expired, wrong or over-attempted code.
+        // No code is ever issued for unknown emails, so this also covers them.
+        const otp = await consumeOtp({ email, purpose: 'reset_password', code });
+
+        const user = await User.findOne({ _id: otp.userId, email: email.toLowerCase() });
         if (!user) {
-            return res.status(404).json({ message: 'No account found with that email address' });
+            return res.status(400).json({ message: 'Invalid or expired code' });
         }
 
         user.password = newPassword;
@@ -390,17 +406,22 @@ router.put('/me', protect, async (req, res) => {
         const user = await User.findById(req.user._id);
         if (!user) return res.status(404).json({ message: 'User not found' });
 
+        // Only whitelisted profile fields are writable here; enum/number
+        // validation is enforced by the User schema on save.
+        const PROFILE_FIELDS = [
+            'currentWeight', 'goalWeight', 'weightGoalType', 'targetWeeklyChange',
+            'activityLevel', 'gender', 'height', 'age', 'dailyCalorieGoal',
+        ];
         user.displayName = req.body.displayName || user.displayName;
-        user.weight = req.body.weight ?? user.weight;
-        user.height = req.body.height ?? user.height;
-        user.age = req.body.age ?? user.age;
-        user.dailyCalorieGoal = req.body.dailyCalorieGoal ?? user.dailyCalorieGoal;
+        PROFILE_FIELDS.forEach((field) => {
+            if (req.body[field] !== undefined) user[field] = req.body[field];
+        });
 
         const updatedUser = await user.save();
         const existingToken = req.headers.authorization.split(' ')[1];
         res.json(buildUserResponse(updatedUser, existingToken));
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        res.status(error.name === 'ValidationError' ? 400 : 500).json({ message: error.message });
     }
 });
 

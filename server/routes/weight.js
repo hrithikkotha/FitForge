@@ -16,8 +16,15 @@ router.post('/', protect, async (req, res) => {
 
         // Check if entry already exists for this date
         const entryDate = date ? new Date(date) : new Date();
-        const startOfDay = new Date(entryDate.setHours(0, 0, 0, 0));
-        const endOfDay = new Date(entryDate.setHours(23, 59, 59, 999));
+        if (isNaN(entryDate.getTime())) {
+            return res.status(400).json({ message: 'Invalid date' });
+        }
+        // Copy before setHours — mutating entryDate stored every entry at 23:59:59,
+        // which pushed today's weigh-in outside "up to now" queries.
+        const startOfDay = new Date(entryDate);
+        startOfDay.setHours(0, 0, 0, 0);
+        const endOfDay = new Date(entryDate);
+        endOfDay.setHours(23, 59, 59, 999);
 
         const existingEntry = await WeightEntry.findOne({
             userId: req.user._id,
