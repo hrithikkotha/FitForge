@@ -76,7 +76,7 @@ const BodyMapPage = () => {
                 <p>Click on a muscle group to see your training analytics</p>
             </div>
 
-            <div className="date-pills" style={{ marginBottom: 20 }}>
+            <div className="date-pills" data-tour="period-pills" style={{ marginBottom: 20 }}>
                 {periodOptions.map(p => (
                     <button
                         key={p.days}
@@ -89,8 +89,8 @@ const BodyMapPage = () => {
             </div>
 
             <div className="body-map-container">
-                <div className="body-map-svg-wrapper">
-                    <div className="body-view-toggle">
+                <div className="body-map-svg-wrapper" data-tour="body-map">
+                    <div className="body-view-toggle" data-tour="body-view-toggle">
                         <button
                             className={`date-pill ${view === 'front' ? 'active' : ''}`}
                             onClick={() => setView('front')}
@@ -130,7 +130,7 @@ const BodyMapPage = () => {
                         loading ? (
                             <div className="empty-state"><p>Loading...</p></div>
                         ) : (
-                            <>
+                            <div data-tour="muscle-panel" data-tour-key={selectedMuscle}>
                                 <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}><BarChart3 size={20} /> {muscleLabel(selectedMuscle)} Analysis</h3>
 
                                 <div className="muscle-stat-row">
@@ -177,7 +177,7 @@ const BodyMapPage = () => {
                                         </ResponsiveContainer>
                                     </>
                                 )}
-                            </>
+                            </div>
                         )
                     ) : (
                         <div className="empty-state" style={{ padding: '80px 24px' }}>

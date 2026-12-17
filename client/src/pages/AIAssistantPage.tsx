@@ -600,7 +600,7 @@ const AIAssistantPage = () => {
                             <Bot size={40} />
                             <h3>Hey! I'm your FitForge AI assistant</h3>
                             <p>Ask me anything about your fitness journey — I have access to your workout history, nutrition logs, and profile data.</p>
-                            <div className="ai-chat-suggestions">
+                            <div className="ai-chat-suggestions" data-tour="ai-suggestions">
                                 <button onClick={() => sendTextMessage('How am I doing with my calorie goals this week?')}>
                                     How am I doing with my calorie goals?
                                 </button>
@@ -662,10 +662,11 @@ const AIAssistantPage = () => {
                 )}
 
                 {/* Input */}
-                <div className="ai-chat-input-area">
+                <div className="ai-chat-input-area" data-tour="ai-input-area">
                     <textarea
                         ref={inputRef}
                         className="ai-chat-input"
+                        data-tour="ai-input"
                         value={inputText}
                         onChange={(e) => {
                             setInputText(e.target.value);
@@ -700,6 +701,7 @@ const AIAssistantPage = () => {
                         </button>
                         <button
                             className="ai-chat-send-btn"
+                            data-tour="ai-send"
                             onClick={() => sendTextMessage(inputText)}
                             disabled={!inputText.trim() || isBusy}
                             title="Send message"

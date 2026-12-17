@@ -7,6 +7,7 @@ import PageLoader from '../components/PageLoader';
 import DatePicker from '../components/DatePicker';
 import VoiceAssistant from '../components/VoiceAssistant';
 import ExercisePicker from '../components/ExercisePicker';
+import { localDateStr, localDayRangeISO, toEntryDateISO } from '../utils/date';
 
 interface Exercise {
     _id: string;
@@ -40,7 +41,7 @@ const WorkoutsPage = () => {
     // Creating new workout for today
     const [showNewWorkoutModal, setShowNewWorkoutModal] = useState(false);
     const [newTitle, setNewTitle] = useState('');
-    const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
+    const [newDate, setNewDate] = useState(localDateStr);
 
     // Delete confirmation modal
     const [deleteWorkoutId, setDeleteWorkoutId] = useState<string | null>(null);
@@ -48,10 +49,8 @@ const WorkoutsPage = () => {
     const [pageLoading, setPageLoading] = useState(true);
 
     // ✅ P2-10: Add date range filter to prevent unbounded data loading
-    const [dateRange] = useState({
-        from: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        to: new Date().toISOString().split('T')[0]
-    });
+    // Local-day bounds so sessions logged today are always inside the window
+    const [dateRange] = useState(() => localDayRangeISO(30));
     // Note: setDateRange can be added later for UI controls to change date range
 
     // Loading states
@@ -180,14 +179,14 @@ const WorkoutsPage = () => {
     const createWorkout = async () => {
         try {
             const { data } = await API.post('/workouts', {
-                date: new Date(newDate).toISOString(),
+                date: toEntryDateISO(newDate),
                 title: newTitle || 'Workout',
                 duration: 0,
                 entries: [],
             });
             setShowNewWorkoutModal(false);
             setNewTitle('');
-            setNewDate(new Date().toISOString().split('T')[0]);
+            setNewDate(localDateStr());
             await loadData();
             setExpandedWorkout(data._id);
             showToast('Workout created successfully');
@@ -461,13 +460,13 @@ const WorkoutsPage = () => {
     return (
         <div className="fade-in">
             <ToastContainer toasts={toasts} dismiss={dismiss} />
-            <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
+            <div className="page-header" data-tour="workouts-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
                 <div>
                     <h2>Workouts</h2>
                     <p>
                         Log and dynamically build your training sessions
                         {hasUnsavedChanges && (
-                            <span style={{ marginLeft: 8, fontSize: '0.85rem', color: 'var(--accent-warning)', fontWeight: 600 }}>
+                            <span data-tour="unsaved-indicator" style={{ marginLeft: 8, fontSize: '0.85rem', color: 'var(--accent-warning)', fontWeight: 600 }}>
                                 • Unsaved changes (auto-saving...)
                             </span>
                         )}
@@ -477,7 +476,7 @@ const WorkoutsPage = () => {
                     <button className="btn btn-secondary" onClick={() => setShowCustomModal(true)}>
                         <Edit3 size={16} /> Custom Exercise
                     </button>
-                    <button className="btn btn-primary" onClick={() => setShowNewWorkoutModal(true)}>
+                    <button className="btn btn-primary" data-tour="new-workout-btn" onClick={() => setShowNewWorkoutModal(true)}>
                         <Plus size={18} /> New Workout
                     </button>
                 </div>
@@ -488,7 +487,7 @@ const WorkoutsPage = () => {
                 workouts.map(w => {
                     const isExpanded = expandedWorkout === w._id;
                     return (
-                        <div key={w._id} className="today-workout-card slide-up">
+                        <div key={w._id} className="today-workout-card slide-up" data-tour="workout-card" data-tour-key={w.title}>
                             {/* Header */}
                             <div className="card-header" style={{ cursor: 'pointer' }} onClick={() => setExpandedWorkout(isExpanded ? null : w._id)}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -516,7 +515,7 @@ const WorkoutsPage = () => {
                                         const ex = entry.exerciseId;
                                         const isCardio = ex?.category === 'cardio';
                                         return (
-                                            <div key={eIdx} className="exercise-block">
+                                            <div key={eIdx} className="exercise-block" data-tour="exercise-block" data-tour-key={ex?.name}>
                                                 <div className="exercise-block-header">
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                                         <h4>{ex?.name || 'Unknown'}</h4>
@@ -574,7 +573,7 @@ const WorkoutsPage = () => {
                                                             <span style={{ width: 28 }}></span>
                                                         </div>
                                                         {entry.sets?.map((set: any, sIdx: number) => (
-                                                                <div key={sIdx} className="set-row">
+                                                                <div key={sIdx} className="set-row" data-tour="set-row">
                                                                     <span className="set-label">Set {sIdx + 1}</span>
                                                                     <div style={{ flex: 1, position: 'relative' }}>
                                                                         <input
@@ -584,6 +583,7 @@ const WorkoutsPage = () => {
                                                                             step="0.5"
                                                                             enterKeyHint="next"
                                                                             defaultValue={set.weight || ''}
+                                                                            data-tour="set-weight"
                                                                             placeholder="kg"
                                                                             onChange={e => updateSet(w._id, eIdx, sIdx, 'weight', parseFloat(e.target.value) || 0)}
                                                                             onKeyDown={e => {
@@ -604,6 +604,7 @@ const WorkoutsPage = () => {
                                                                             step="1"
                                                                             enterKeyHint="done"
                                                                             defaultValue={set.reps || ''}
+                                                                            data-tour="set-reps"
                                                                             placeholder="Reps"
                                                                             onChange={e => updateSet(w._id, eIdx, sIdx, 'reps', parseFloat(e.target.value) || 0)}
                                                                             onKeyDown={e => {
@@ -622,6 +623,7 @@ const WorkoutsPage = () => {
                                                         ))}
                                                         <button
                                                             className="btn btn-secondary btn-sm"
+                                                            data-tour="add-set-btn"
                                                             style={{ marginTop: 6 }}
                                                             onClick={() => addSetToExercise(w._id, eIdx)}>
                                                             <Plus size={14} /> Add Set
@@ -636,6 +638,7 @@ const WorkoutsPage = () => {
                                     <div className="add-exercise-bar">
                                         <button
                                             className="btn btn-secondary"
+                                            data-tour="add-exercise-btn"
                                             style={{ flex: 1, justifyContent: 'center' }}
                                             onClick={() => {
                                                 setActiveWorkoutForPicker(w._id);
@@ -663,14 +666,14 @@ const WorkoutsPage = () => {
             {/* New Workout Modal */}
             {showNewWorkoutModal && (
                 <div className="modal-overlay" onClick={() => setShowNewWorkoutModal(false)}>
-                    <div className="modal" onClick={e => e.stopPropagation()}>
+                    <div className="modal" data-tour="workout-modal" onClick={e => e.stopPropagation()}>
                         <div className="modal-header">
                             <h3>Create Workout</h3>
                             <button className="btn-icon" onClick={() => setShowNewWorkoutModal(false)}><X size={18} /></button>
                         </div>
                         <div className="form-group">
                             <label>Workout Title</label>
-                            <input className="form-input" value={newTitle} onChange={e => setNewTitle(e.target.value)}
+                            <input className="form-input" data-tour="workout-title" value={newTitle} onChange={e => setNewTitle(e.target.value)}
                                 placeholder="e.g. Push Day, Leg Day, Cardio..." />
                         </div>
                         <div className="form-group">
@@ -682,7 +685,7 @@ const WorkoutsPage = () => {
                         </p>
                         <div className="modal-actions">
                             <button className="btn btn-secondary" onClick={() => setShowNewWorkoutModal(false)}>Cancel</button>
-                            <button className="btn btn-primary" onClick={createWorkout}>
+                            <button className="btn btn-primary" data-tour="workout-create" onClick={createWorkout}>
                                 <Plus size={16} /> Create Workout
                             </button>
                         </div>

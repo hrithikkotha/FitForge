@@ -50,7 +50,7 @@ const DashboardPage = () => {
                 <p>Here's your fitness overview for the last 30 days</p>
             </div>
 
-            <div className="card-grid" style={{ marginBottom: 24 }}>
+            <div className="card-grid" data-tour="dash-stats" style={{ marginBottom: 24 }}>
                 <div className="stat-card">
                     <div className="stat-icon purple"><Dumbbell size={24} /></div>
                     <div className="stat-content">
@@ -81,7 +81,7 @@ const DashboardPage = () => {
                 </div>
             </div>
 
-            <div className="page-grid-2">
+            <div className="page-grid-2" data-tour="dash-charts">
                 <div className="card">
                     <div className="card-header">
                         <h3>Workout Volume Trend</h3>
@@ -135,7 +135,7 @@ const DashboardPage = () => {
                 </div>
             </div>
 
-            <div className="card" style={{ marginTop: 24 }}>
+            <div className="card" data-tour="dash-recent" style={{ marginTop: 24 }}>
                 <div className="card-header">
                     <h3>Recent Workouts</h3>
                 </div>

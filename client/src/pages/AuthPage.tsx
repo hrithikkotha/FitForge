@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth, getRoleHome } from '../context/AuthContext';
-import { CheckCircle, Copy, Check, Eye, EyeOff } from 'lucide-react';
+import { CheckCircle, Copy, Check, Eye, EyeOff, PlayCircle } from 'lucide-react';
 import { useToast, ToastContainer } from '../components/Toast';
 import API from '../api/axios';
 
 const AuthPage = () => {
-    const [isLogin, setIsLogin] = useState(true);
+    const [searchParams] = useSearchParams();
+    // `/?mode=signup` (used by the demo's "Create account" buttons) opens Sign Up directly
+    const [isLogin, setIsLogin] = useState(searchParams.get('mode') !== 'signup');
     const [email, setEmail] = useState('');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -36,7 +38,12 @@ const AuthPage = () => {
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
     const [passwordResetSuccess, setPasswordResetSuccess] = useState(false);
-    const { login, initiateRegister, verifyRegisterOtp, resendRegisterOtp, directRegister, resetPassword } = useAuth();
+    const [resetCodeSent, setResetCodeSent] = useState(false);
+    const [resetCode, setResetCode] = useState('');
+    const [resetCooldown, setResetCooldown] = useState(0);
+    // Guest demo
+    const [guestStarting, setGuestStarting] = useState(false);
+    const { login, initiateRegister, verifyRegisterOtp, resendRegisterOtp, directRegister, forgotPassword, resetPassword, startGuest } = useAuth();
     const navigate = useNavigate();
     const { toasts, show: showToast, dismiss } = useToast();
 
@@ -112,6 +119,25 @@ const AuthPage = () => {
         return () => clearInterval(id);
     }, [otpResendCooldown]);
 
+    // Password-reset code resend cooldown
+    useEffect(() => {
+        if (resetCooldown <= 0) return;
+        const id = setInterval(() => setResetCooldown(c => Math.max(0, c - 1)), 1000);
+        return () => clearInterval(id);
+    }, [resetCooldown]);
+
+    const handleStartGuest = async (withTour: boolean) => {
+        setError('');
+        setGuestStarting(true);
+        try {
+            await startGuest({ withTour });
+            navigate('/dashboard', { replace: true });
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Could not start the demo');
+            setGuestStarting(false);
+        }
+    };
+
     // Auto-redirect countdown for auto-approved accounts
     useEffect(() => {
         if (redirectCountdown <= 0) return;
@@ -166,9 +192,43 @@ const AuthPage = () => {
         }
     };
 
+    const exitForgotPassword = () => {
+        setForgotPasswordMode(false);
+        setPasswordResetSuccess(false);
+        setResetCodeSent(false);
+        setResetCode('');
+        setError('');
+        setResetEmail('');
+        setNewPassword('');
+        setConfirmNewPassword('');
+    };
+
+    const sendResetCode = async () => {
+        setError('');
+        setLoading(true);
+        try {
+            const { message } = await forgotPassword(resetEmail);
+            setResetCodeSent(true);
+            setResetCooldown(30);
+            showToast(message, 'success');
+        } catch (err) {
+            const apiMessage = (err as { response?: { data?: { message?: string } } }).response?.data?.message;
+            setError(apiMessage || 'Could not send reset code');
+        }
+        setLoading(false);
+    };
+
     const handleResetPassword = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!resetCodeSent) {
+            await sendResetCode();
+            return;
+        }
         setError('');
+        if (!/^\d{4,8}$/.test(resetCode.trim())) {
+            setError('Enter the 6-digit code from your email');
+            return;
+        }
         setLoading(true);
         try {
             if (newPassword !== confirmNewPassword) {
@@ -176,19 +236,15 @@ const AuthPage = () => {
                 setLoading(false);
                 return;
             }
-            await resetPassword(resetEmail, newPassword, confirmNewPassword);
+            await resetPassword(resetEmail, resetCode.trim(), newPassword, confirmNewPassword);
             setPasswordResetSuccess(true);
             showToast('Password reset successfully!', 'success');
             // Auto-redirect to login after 3 seconds
             setTimeout(() => {
-                setForgotPasswordMode(false);
-                setPasswordResetSuccess(false);
                 setIsLogin(true);
                 setEmail(resetEmail);
                 setPassword('');
-                setResetEmail('');
-                setNewPassword('');
-                setConfirmNewPassword('');
+                exitForgotPassword();
             }, 3000);
         } catch (err: any) {
             setError(err.response?.data?.message || 'Failed to reset password');
@@ -319,14 +375,10 @@ const AuthPage = () => {
                                 className="btn btn-primary"
                                 style={{ width: '100%', justifyContent: 'center' }}
                                 onClick={() => {
-                                    setForgotPasswordMode(false);
-                                    setPasswordResetSuccess(false);
                                     setIsLogin(true);
                                     setEmail(resetEmail);
                                     setPassword('');
-                                    setResetEmail('');
-                                    setNewPassword('');
-                                    setConfirmNewPassword('');
+                                    exitForgotPassword();
                                 }}
                             >
                                 Go to Sign In
@@ -348,7 +400,9 @@ const AuthPage = () => {
                     <div className="auth-card">
                         <h2 style={{ marginBottom: 8, textAlign: 'center' }}>Reset Your Password</h2>
                         <p style={{ color: 'var(--text-secondary)', textAlign: 'center', marginBottom: 18, fontSize: '0.9rem' }}>
-                            Enter your email and a new password to reset your account password.
+                            {resetCodeSent
+                                ? <>Enter the code we emailed to <strong style={{ color: 'var(--accent-primary)' }}>{resetEmail}</strong> and choose a new password.</>
+                                : "Enter your account email and we'll send you a 6-digit reset code."}
                         </p>
                         {error && <div className="auth-error">{error}</div>}
                         <form onSubmit={handleResetPassword}>
@@ -361,6 +415,7 @@ const AuthPage = () => {
                                     placeholder="Enter your email"
                                     value={resetEmail}
                                     onChange={e => setResetEmail(e.target.value)}
+                                    disabled={resetCodeSent}
                                     required
                                     inputMode="email"
                                     autoComplete="email"
@@ -371,95 +426,130 @@ const AuthPage = () => {
                                     autoFocus
                                 />
                             </div>
-                            <div className="form-group">
-                                <label htmlFor="new-password">New Password</label>
-                                <div style={{ position: 'relative' }}>
-                                    <input
-                                        id="new-password"
-                                        type={showNewPassword ? 'text' : 'password'}
-                                        className="form-input"
-                                        placeholder="Enter new password"
-                                        value={newPassword}
-                                        onChange={e => setNewPassword(e.target.value)}
-                                        required
-                                        minLength={6}
-                                        autoComplete="new-password"
-                                        enterKeyHint="next"
-                                        style={{ paddingRight: 40 }}
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowNewPassword(v => !v)}
-                                        aria-label={showNewPassword ? 'Hide password' : 'Show password'}
-                                        style={{
-                                            position: 'absolute',
-                                            right: 10,
-                                            top: '50%',
-                                            transform: 'translateY(-50%)',
-                                            background: 'none',
-                                            border: 'none',
-                                            cursor: 'pointer',
-                                            padding: 4,
-                                            color: 'var(--text-secondary)',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                        }}
-                                    >
-                                        {showNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                                    </button>
-                                </div>
-                            </div>
-                            <div className="form-group">
-                                <label htmlFor="confirm-new-password">Confirm New Password</label>
-                                <div style={{ position: 'relative' }}>
-                                    <input
-                                        id="confirm-new-password"
-                                        type={showConfirmNewPassword ? 'text' : 'password'}
-                                        className="form-input"
-                                        placeholder="Re-enter new password"
-                                        value={confirmNewPassword}
-                                        onChange={e => setConfirmNewPassword(e.target.value)}
-                                        required
-                                        minLength={6}
-                                        autoComplete="new-password"
-                                        enterKeyHint="go"
-                                        style={{ paddingRight: 40 }}
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowConfirmNewPassword(v => !v)}
-                                        aria-label={showConfirmNewPassword ? 'Hide password' : 'Show password'}
-                                        style={{
-                                            position: 'absolute',
-                                            right: 10,
-                                            top: '50%',
-                                            transform: 'translateY(-50%)',
-                                            background: 'none',
-                                            border: 'none',
-                                            cursor: 'pointer',
-                                            padding: 4,
-                                            color: 'var(--text-secondary)',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                        }}
-                                    >
-                                        {showConfirmNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                                    </button>
-                                </div>
-                            </div>
+                            {resetCodeSent && (
+                                <>
+                                    <div className="form-group">
+                                        <label htmlFor="reset-code">Reset code</label>
+                                        <input
+                                            id="reset-code"
+                                            type="text"
+                                            className="form-input"
+                                            placeholder="123456"
+                                            value={resetCode}
+                                            onChange={e => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                            inputMode="numeric"
+                                            autoComplete="one-time-code"
+                                            maxLength={6}
+                                            required
+                                            style={{ letterSpacing: '0.4em', textAlign: 'center', fontSize: '1.2rem', fontWeight: 600 }}
+                                            autoFocus
+                                        />
+                                    </div>
+                                    <div className="form-group">
+                                        <label htmlFor="new-password">New Password</label>
+                                        <div style={{ position: 'relative' }}>
+                                            <input
+                                                id="new-password"
+                                                type={showNewPassword ? 'text' : 'password'}
+                                                className="form-input"
+                                                placeholder="Enter new password"
+                                                value={newPassword}
+                                                onChange={e => setNewPassword(e.target.value)}
+                                                required
+                                                minLength={6}
+                                                autoComplete="new-password"
+                                                enterKeyHint="next"
+                                                style={{ paddingRight: 40 }}
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowNewPassword(v => !v)}
+                                                aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                                                style={{
+                                                    position: 'absolute',
+                                                    right: 10,
+                                                    top: '50%',
+                                                    transform: 'translateY(-50%)',
+                                                    background: 'none',
+                                                    border: 'none',
+                                                    cursor: 'pointer',
+                                                    padding: 4,
+                                                    color: 'var(--text-secondary)',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                }}
+                                            >
+                                                {showNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div className="form-group">
+                                        <label htmlFor="confirm-new-password">Confirm New Password</label>
+                                        <div style={{ position: 'relative' }}>
+                                            <input
+                                                id="confirm-new-password"
+                                                type={showConfirmNewPassword ? 'text' : 'password'}
+                                                className="form-input"
+                                                placeholder="Re-enter new password"
+                                                value={confirmNewPassword}
+                                                onChange={e => setConfirmNewPassword(e.target.value)}
+                                                required
+                                                minLength={6}
+                                                autoComplete="new-password"
+                                                enterKeyHint="go"
+                                                style={{ paddingRight: 40 }}
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowConfirmNewPassword(v => !v)}
+                                                aria-label={showConfirmNewPassword ? 'Hide password' : 'Show password'}
+                                                style={{
+                                                    position: 'absolute',
+                                                    right: 10,
+                                                    top: '50%',
+                                                    transform: 'translateY(-50%)',
+                                                    background: 'none',
+                                                    border: 'none',
+                                                    cursor: 'pointer',
+                                                    padding: 4,
+                                                    color: 'var(--text-secondary)',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                }}
+                                            >
+                                                {showConfirmNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
                             <button
                                 type="submit"
                                 className="btn btn-primary"
                                 style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}
                                 disabled={loading}
                             >
-                                {loading ? 'Resetting...' : 'Reset Password'}
+                                {loading
+                                    ? (resetCodeSent ? 'Resetting...' : 'Sending code...')
+                                    : (resetCodeSent ? 'Reset Password' : 'Send reset code')}
                             </button>
+                            {resetCodeSent && (
+                                <div style={{ textAlign: 'center', marginTop: 12 }}>
+                                    <button
+                                        type="button"
+                                        onClick={sendResetCode}
+                                        disabled={resetCooldown > 0 || loading}
+                                        style={{ background: 'none', border: 'none', cursor: resetCooldown > 0 ? 'not-allowed' : 'pointer', color: resetCooldown > 0 ? 'var(--text-muted)' : 'var(--accent-primary)', fontWeight: 600, fontSize: '0.85rem' }}
+                                    >
+                                        {resetCooldown > 0 ? `Resend code in ${resetCooldown}s` : 'Resend code'}
+                                    </button>
+                                </div>
+                            )}
                         </form>
                         <div style={{ textAlign: 'center', marginTop: 14 }}>
                             <button
                                 type="button"
-                                onClick={() => { setForgotPasswordMode(false); setError(''); setResetEmail(''); setNewPassword(''); setConfirmNewPassword(''); }}
+                                onClick={exitForgotPassword}
                                 style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.82rem' }}
                             >
                                 ← Back to Sign In
@@ -736,6 +826,29 @@ const AuthPage = () => {
                         {isLogin ? "Don't have an account? " : 'Already have an account? '}
                         <button onClick={() => { setIsLogin(!isLogin); setError(''); }}>
                             {isLogin ? 'Sign Up' : 'Sign In'}
+                        </button>
+                    </div>
+
+                    {/* Guest demo / product tour */}
+                    <div className="auth-guest" data-tour="auth-guest">
+                        <div className="auth-guest-divider"><span>or</span></div>
+                        <button
+                            type="button"
+                            className="btn btn-secondary auth-guest-btn"
+                            onClick={() => handleStartGuest(true)}
+                            disabled={guestStarting}
+                        >
+                            <PlayCircle size={18} />
+                            {guestStarting ? 'Preparing your demo...' : 'Take a product tour'}
+                        </button>
+                        <p className="auth-guest-sub">No sign-up needed · about 5 minutes · nothing is saved</p>
+                        <button
+                            type="button"
+                            className="auth-guest-link"
+                            onClick={() => handleStartGuest(false)}
+                            disabled={guestStarting}
+                        >
+                            Explore the demo on my own →
                         </button>
                     </div>
 

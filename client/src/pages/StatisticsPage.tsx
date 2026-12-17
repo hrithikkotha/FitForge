@@ -73,7 +73,7 @@ const StatisticsPage = () => {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginBottom: 24, alignItems: 'center' }}>
                 <div className="tabs" style={{ marginBottom: 0, flex: '1 1 auto', minWidth: 200, maxWidth: 300 }}>
                     <button className={`tab ${activeTab === 'workout' ? 'active' : ''}`} onClick={() => setActiveTab('workout')}>Workouts</button>
-                    <button className={`tab ${activeTab === 'nutrition' ? 'active' : ''}`} onClick={() => setActiveTab('nutrition')}>Nutrition</button>
+                    <button className={`tab ${activeTab === 'nutrition' ? 'active' : ''}`} data-tour="stats-tab-nutrition" onClick={() => setActiveTab('nutrition')}>Nutrition</button>
                 </div>
                 <div className="date-pills" style={{ flexWrap: 'wrap' }}>
                     {periodOptions.map(p => (
@@ -157,7 +157,7 @@ const StatisticsPage = () => {
                     </div>
 
                     {workoutStats.personalRecords?.length > 0 && (
-                        <div className="card">
+                        <div className="card" data-tour="stats-pr-table">
                             <div className="card-header"><h3>Personal Records</h3></div>
                             <div className="table-responsive">
                                 <table className="data-table">
@@ -236,7 +236,7 @@ const StatisticsPage = () => {
                             )}
                         </div>
 
-                        <div className="card">
+                        <div className="card" data-tour="stats-macro-split">
                             <div className="card-header"><h3>Macro Split</h3></div>
                             {nutritionStats.totalProtein > 0 ? (
                                 <ResponsiveContainer width="100%" height={280}>

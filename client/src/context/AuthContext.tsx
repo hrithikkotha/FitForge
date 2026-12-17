@@ -1,5 +1,9 @@
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import API from '../api/axios';
+import {
+    AI_CHAT_KEY, activateGuest, clearDemoScratch, clearGuestStorage, deactivateGuest,
+    hasStoredGuestSession, sessionRemove, writeTourState,
+} from '../demo/guestSession';
 
 export type UserRole = 'user' | 'admin' | 'super_admin';
 export type UserStatus = 'pending' | 'active' | 'suspended';
@@ -37,28 +41,72 @@ interface AuthContextType {
     resendRegisterOtp: (email: string) => Promise<{ ttlMinutes: number }>;
     /** Manual-approval sign-up: creates account with pending status (no OTP). */
     directRegister: (username: string, email: string, password: string) => Promise<{ pending: boolean; message: string }>;
-    /** Forgot password: initiate password reset for email */
-    forgotPassword: (email: string) => Promise<{ message: string }>;
-    /** Reset password: set new password */
-    resetPassword: (email: string, newPassword: string, confirmPassword: string) => Promise<{ message: string }>;
+    /** Forgot password step 1: emails a reset code (same response whether or not the account exists). */
+    forgotPassword: (email: string) => Promise<{ message: string; ttlMinutes: number }>;
+    /** Forgot password step 2: verify the emailed code and set the new password. */
+    resetPassword: (email: string, code: string, newPassword: string, confirmPassword: string) => Promise<{ message: string }>;
     logout: () => void;
     updateProfile: (data: Partial<User>) => Promise<void>;
     /** Refresh the locally-cached user (e.g. after a username change). */
     setLocalUser: (data: Partial<User>) => void;
+
+    // ── Guest (demo) mode ──────────────────────────────────────────────────
+    /** True while exploring the in-browser demo; `user` is then the demo member. */
+    isGuest: boolean;
+    /** Starts a fresh demo session. `withTour` opens the guided tour straight away. */
+    startGuest: (options?: { withTour?: boolean }) => Promise<void>;
+    /** Ends the demo and wipes everything it stored. */
+    endGuest: () => void;
+    /** Regenerates the demo data; ProtectedLayout remounts pages via `guestResetNonce`. */
+    resetGuest: () => Promise<void>;
+    guestResetNonce: number;
 }
+
+type DemoModule = typeof import('../demo');
+
+// The demo backend is only downloaded when someone actually starts a demo.
+const loadDemo = (): Promise<DemoModule> => import('../demo');
+
+/** The demo profile shaped like a logged-in member. No token: it never reaches the API. */
+const toGuestUser = (profile: Omit<User, 'token'>): User => ({ ...profile, token: '' });
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [user, setUser] = useState<User | null>(null);
+    const [guestUser, setGuestUser] = useState<User | null>(null);
+    const [guestResetNonce, setGuestResetNonce] = useState(0);
     const [loading, setLoading] = useState(true);
+    const demoRef = useRef<DemoModule | null>(null);
 
     useEffect(() => {
         const stored = localStorage.getItem('fitforge_user');
         if (stored) {
             setUser(JSON.parse(stored));
+            setLoading(false);
+            return;
         }
-        setLoading(false);
+        if (!hasStoredGuestSession()) {
+            setLoading(false);
+            return;
+        }
+        // Page refreshed during a demo: restore it before any guarded route renders.
+        let cancelled = false;
+        loadDemo()
+            .then(demo => {
+                if (cancelled) return;
+                const profile = demo.resumeDemo();
+                if (profile) {
+                    demoRef.current = demo;
+                    activateGuest(demo.guestAdapter);
+                    setGuestUser(toGuestUser(profile));
+                } else {
+                    clearGuestStorage();
+                }
+            })
+            .catch(() => clearGuestStorage())
+            .finally(() => { if (!cancelled) setLoading(false); });
+        return () => { cancelled = true; };
     }, []);
 
     // ── Heartbeat: detect suspension/deletion even when the user is idle ──────
@@ -70,6 +118,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     //
     // NOTE: We fire an immediate check on mount so that a freshly-suspended
     // user is caught right away instead of waiting for the first interval tick.
+    // `user` is only ever a real account (the demo member lives in guestUser),
+    // so guests never poll.
     useEffect(() => {
         if (!user) return;
         const poll = () => {
@@ -83,12 +133,50 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return () => clearInterval(id);
     }, [user]);
 
-    const logout = useCallback(() => {
-        setUser(null);
-        localStorage.removeItem('fitforge_user');
+    const endGuest = useCallback(() => {
+        deactivateGuest();
+        demoRef.current?.endDemo();
+        demoRef.current = null;
+        clearGuestStorage();
+        setGuestUser(null);
     }, []);
 
+    const startGuest = useCallback(async ({ withTour = true }: { withTour?: boolean } = {}) => {
+        if (localStorage.getItem('fitforge_user')) {
+            throw new Error('Sign out before exploring the demo.');
+        }
+        const demo = await loadDemo();
+        clearGuestStorage();
+        const profile = demo.startDemo();
+        writeTourState({ status: withTour ? 'running' : 'idle', stepId: null, completed: [] });
+        demoRef.current = demo;
+        activateGuest(demo.guestAdapter);
+        setGuestUser(toGuestUser(profile));
+    }, []);
+
+    const resetGuest = useCallback(async () => {
+        const demo = demoRef.current ?? await loadDemo();
+        clearDemoScratch();
+        const profile = demo.startDemo();
+        demoRef.current = demo;
+        activateGuest(demo.guestAdapter);
+        setGuestUser(toGuestUser(profile));
+        setGuestResetNonce(n => n + 1);
+    }, []);
+
+    const logout = useCallback(() => {
+        if (guestUser) {
+            endGuest();
+            return;
+        }
+        setUser(null);
+        localStorage.removeItem('fitforge_user');
+        // Chat history is tab-scoped but not per-user; don't show it to whoever signs in next.
+        sessionRemove(AI_CHAT_KEY);
+    }, [guestUser, endGuest]);
+
     const login = async (email: string, password: string): Promise<{ displayName: string }> => {
+        if (guestUser) endGuest();
         const { data } = await API.post('/auth/login', { email, password });
         setUser(data);
         localStorage.setItem('fitforge_user', JSON.stringify(data));
@@ -121,22 +209,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     const forgotPassword = async (email: string) => {
         const { data } = await API.post('/auth/forgot-password', { email });
-        return { message: data.message as string };
+        return { message: data.message as string, ttlMinutes: data.ttlMinutes as number };
     };
 
-    const resetPassword = async (email: string, newPassword: string, confirmPassword: string) => {
-        const { data } = await API.post('/auth/reset-password', { email, newPassword, confirmPassword });
+    const resetPassword = async (email: string, code: string, newPassword: string, confirmPassword: string) => {
+        const { data } = await API.post('/auth/reset-password', { email, code, newPassword, confirmPassword });
         return { message: data.message as string };
     };
 
     const updateProfile = async (updates: Partial<User>) => {
         const { data } = await API.put('/auth/me', updates);
+        if (guestUser) {
+            // Demo: the demo backend already stored it; never write fitforge_user.
+            setGuestUser(prev => (prev ? { ...prev, ...data, token: '' } : prev));
+            return;
+        }
         const updated = { ...user!, ...data };
         setUser(updated);
         localStorage.setItem('fitforge_user', JSON.stringify(updated));
     };
 
     const setLocalUser = (updates: Partial<User>) => {
+        if (guestUser) {
+            setGuestUser(prev => (prev ? { ...prev, ...updates } : prev));
+            return;
+        }
         if (!user) return;
         const updated = { ...user, ...updates } as User;
         setUser(updated);
@@ -144,7 +241,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, initiateRegister, verifyRegisterOtp, resendRegisterOtp, directRegister, forgotPassword, resetPassword, logout, updateProfile, setLocalUser }}>
+        <AuthContext.Provider value={{
+            // In demo mode the demo member stands in for the signed-in user everywhere.
+            user: guestUser ?? user,
+            loading, login, initiateRegister, verifyRegisterOtp, resendRegisterOtp, directRegister,
+            forgotPassword, resetPassword, logout, updateProfile, setLocalUser,
+            isGuest: guestUser !== null, startGuest, endGuest, resetGuest, guestResetNonce,
+        }}>
             {children}
         </AuthContext.Provider>
     );

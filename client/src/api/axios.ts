@@ -1,11 +1,24 @@
-import axios from 'axios';
+import axios, { AxiosError, type AxiosAdapter } from 'axios';
+import { getGuestAdapter, isGuestActive } from '../demo/guestSession';
 
 const API = axios.create({
     baseURL: import.meta.env.PROD ? '/api' : 'http://localhost:3001/api',
 });
 
-// ── Request interceptor: attach bearer token ──────────────────────────────
+// Fail-closed fallback: if guest mode is on but the demo backend isn't
+// registered, reject locally rather than ever hitting the network.
+const demoUnavailableAdapter: AxiosAdapter = (config) =>
+    Promise.reject(new AxiosError('Demo is not available right now.', AxiosError.ERR_NETWORK, config));
+
+// ── Request interceptor: guest sandbox routing, then bearer token ─────────
 API.interceptors.request.use((config) => {
+    if (isGuestActive()) {
+        // Guest (demo) mode: answered in-browser by the demo backend; no token.
+        config.adapter = getGuestAdapter() ?? demoUnavailableAdapter;
+        config.headers.delete('Authorization');
+        return config;
+    }
+
     const userStr = localStorage.getItem('fitforge_user');
     if (userStr) {
         const user = JSON.parse(userStr);

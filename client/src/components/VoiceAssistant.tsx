@@ -3,6 +3,7 @@ import { Mic, MicOff, X, Loader, AudioLines, Sparkles, CheckCircle2, XCircle, He
 import useVoiceActions from '../hooks/useVoiceActions';
 import type { ParserContext } from '../utils/voiceCommandParser';
 import { useToast, ToastContainer } from './Toast';
+import { useAuth } from '../context/AuthContext';
 
 interface VoiceAssistantProps {
     context: ParserContext;
@@ -22,6 +23,7 @@ const COMMAND_HINTS = [
 ];
 
 const VoiceAssistant = ({ context, onRefresh }: VoiceAssistantProps) => {
+    const { isGuest } = useAuth();
     const { toasts, show: showToast, dismiss } = useToast();
     const [showHints, setShowHints] = useState(false);
     const [currentHint, setCurrentHint] = useState(0);
@@ -164,6 +166,9 @@ const VoiceAssistant = ({ context, onRefresh }: VoiceAssistantProps) => {
         setHistory(h => [...h, { text: `▶ ${s.label}`, type: 'info' }]);
         await executeSuggestion(s);
     };
+
+    // Voice commands need a microphone and the live AI backend, so the demo hides them.
+    if (isGuest) return null;
 
     return (
         <>
