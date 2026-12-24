@@ -196,6 +196,26 @@ cd server
 npm start
 ```
 
+### Android App (Capacitor)
+
+The same `client/` source is packaged as an Android app with [Capacitor 9](https://capacitorjs.com). The native project lives in `client/android/` (committed); the web build is copied into it by `cap sync`.
+
+**Prerequisites:** Node 24+, **JDK 21** (Capacitor 9 compiles at Java 21), Android SDK Platform 37 (Android Studio, or command-line tools with `ANDROID_HOME` set).
+
+```powershell
+cd client
+npm run build:android        # tsc + vite build --mode android (.env.android) + cap sync android
+cd android
+.\gradlew.bat assembleDebug  # -> app\build\outputs\apk\debug\app-debug.apk
+adb install -r app\build\outputs\apk\debug\app-debug.apk   # or copy the APK to the phone and tap it
+```
+
+- **API URL:** the app runs from `https://localhost` inside the WebView, so it calls the absolute `VITE_API_URL` in `client/.env.android`. The server always allows the `https://localhost` origin in CORS (`server/server.js`), so the backend must be deployed with that change.
+- **Release APK / AAB:** create a keystore (`keytool -genkeypair -v -keystore fitforge-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`), then add `client/android/keystore.properties` (git-ignored) with `storeFile`, `storePassword`, `keyAlias`, `keyPassword`, and run `.\gradlew.bat assembleRelease` or `bundleRelease`. Back up the keystore: updates must be signed with the same key.
+- **Icons / splash:** regenerate from `client/assets/logo.png` with `npm run android:assets`.
+- **Platform code:** Android-only behaviour (back button, system bar style, splash) is isolated in `client/src/platform/native.ts` and is a no-op in browsers.
+- **Versioning:** bump `versionCode` / `versionName` in `client/android/app/build.gradle` for every release.
+
 ---
 
 ## 📊 Database Seeding

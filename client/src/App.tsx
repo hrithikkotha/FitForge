@@ -28,11 +28,19 @@ import ThemeToggle from './components/ThemeToggle';
 import { LayoutDashboard, Dumbbell, Utensils, Bot, Activity } from 'lucide-react';
 import './index.css';
 
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
+import { NATIVE_BACK_EVENT, registerBackButton } from './platform/native';
 
 // Demo banner + guided tour; only downloaded when a guest session is active.
 const GuestExperience = lazy(() => import('./tour/GuestExperience'));
+
+// Android hardware back → router history (no-op in browsers).
+const NativeBackButton = () => {
+    const navigate = useNavigate();
+    useEffect(() => registerBackButton(() => navigate(-1)), [navigate]);
+    return null;
+};
 
 // ── Regular user layout ────────────────────────────────────────────────────
 const ProtectedLayout = () => {
@@ -40,6 +48,14 @@ const ProtectedLayout = () => {
     // ✅ P2-6: Set initial state directly instead of useEffect (prevents unnecessary re-render)
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const navigate = useNavigate();
+
+    // Android back closes the drawer before navigating.
+    useEffect(() => {
+        if (!sidebarOpen) return;
+        const onBack = (e: Event) => { e.preventDefault(); setSidebarOpen(false); };
+        window.addEventListener(NATIVE_BACK_EVENT, onBack);
+        return () => window.removeEventListener(NATIVE_BACK_EVENT, onBack);
+    }, [sidebarOpen]);
 
     if (loading) {
         return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
@@ -123,6 +139,7 @@ const AdminGuard = () => {
 function App() {
     return (
         <BrowserRouter>
+            <NativeBackButton />
             <AuthProvider>
                 {/* Global force-logout overlay — renders on top of everything */}
                 <ForceLogoutOverlay />

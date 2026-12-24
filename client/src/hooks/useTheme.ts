@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { syncSystemBars } from '../platform/native';
 
 export type ThemeMode = 'dark' | 'light';
 const STORAGE_KEY = 'theme';
@@ -23,6 +24,7 @@ const readInitialTheme = (): ThemeMode => {
 };
 
 const applyTheme = (mode: ThemeMode) => {
+    syncSystemBars(mode);
     if (mode === 'light') {
         document.documentElement.setAttribute('data-theme', 'alternate');
         localStorage.setItem(STORAGE_KEY, 'alternate');

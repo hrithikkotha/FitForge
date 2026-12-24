@@ -127,10 +127,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 // Intentionally empty — axios interceptor handles 403 / 401.
             });
         };
-        // Fire immediately so suspension is detected without waiting
-        poll();
-        const id = setInterval(poll, 10_000);
-        return () => clearInterval(id);
+        // Only poll while visible: a backgrounded tab or Android app shouldn't
+        // burn battery/data, and resuming re-checks immediately.
+        let id: ReturnType<typeof setInterval> | undefined;
+        const start = () => {
+            if (id !== undefined) return;
+            poll();
+            id = setInterval(poll, 10_000);
+        };
+        const stop = () => {
+            clearInterval(id);
+            id = undefined;
+        };
+        const onVisibility = () => (document.visibilityState === 'visible' ? start() : stop());
+        if (document.visibilityState === 'visible') start();
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => {
+            stop();
+            document.removeEventListener('visibilitychange', onVisibility);
+        };
     }, [user]);
 
     const endGuest = useCallback(() => {
@@ -174,6 +189,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // Chat history is tab-scoped but not per-user; don't show it to whoever signs in next.
         sessionRemove(AI_CHAT_KEY);
     }, [guestUser, endGuest]);
+
+    // Expired/invalid token: sign out quietly; AuthPage shows the reason banner.
+    useEffect(() => {
+        const onExpired = () => {
+            localStorage.setItem('fitforge_suspended_msg', 'Your session has expired. Please sign in again.');
+            logout();
+        };
+        window.addEventListener('fitforge_session_expired', onExpired);
+        return () => window.removeEventListener('fitforge_session_expired', onExpired);
+    }, [logout]);
 
     const login = async (email: string, password: string): Promise<{ displayName: string }> => {
         if (guestUser) endGuest();

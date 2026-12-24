@@ -8,9 +8,18 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:android": "tsc -b && vite build --mode android && cap sync android",
+    "android:assets": "capacitor-assets generate --android --iconBackgroundColor #0f0f14 --iconBackgroundColorDark #0f0f14 --splashBackgroundColor #0f0f14 --splashBackgroundColorDark #0f0f14",
+    "android:open": "cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/splash-screen": "^9.0.3",
+    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
     "axios": "^1.19.0",
     "lucide-react": "^0.577.0",
     "react": "^19.2.0",
@@ -20,6 +29,8 @@
     "recharts": "^3.8.0"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.1",
     "@eslint/js": "^9.39.1",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.7",

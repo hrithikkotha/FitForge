@@ -16,6 +16,11 @@ const allowedOrigins = process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim())
     : ['http://localhost:5173', 'http://localhost:3000'];
 
+// Origin of the Capacitor Android app's WebView. Auth is a bearer header (no
+// cookies), so allowing it doesn't expose anything beyond what the API serves.
+const CAPACITOR_ORIGIN = 'https://localhost';
+if (!allowedOrigins.includes(CAPACITOR_ORIGIN)) allowedOrigins.push(CAPACITOR_ORIGIN);
+
 // Middleware
 app.use(cors({
     origin: allowedOrigins,

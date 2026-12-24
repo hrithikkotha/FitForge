@@ -1,8 +1,10 @@
 import axios, { AxiosError, type AxiosAdapter } from 'axios';
 import { getGuestAdapter, isGuestActive } from '../demo/guestSession';
 
+// Native (Capacitor) builds are served from https://localhost, so they need an
+// absolute API URL — supplied by VITE_API_URL in client/.env.android.
 const API = axios.create({
-    baseURL: import.meta.env.PROD ? '/api' : 'http://localhost:3001/api',
+    baseURL: import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:3001/api'),
 });
 
 // Fail-closed fallback: if guest mode is on but the demo backend isn't
@@ -43,11 +45,14 @@ API.interceptors.response.use(
             (message.toLowerCase().includes('not active') ||
                 message.toLowerCase().includes('suspended'));
 
-        const isDeleted =
-            (status === 401 && message.toLowerCase().includes('not authorized')) ||
-            (status === 403 && message.toLowerCase().includes('not authorized'));
+        const lower = message.toLowerCase();
+        const isDeleted = status === 401 && lower.includes('user not found');
+        // Expired JWT or a rotated JWT_SECRET — the account itself is fine.
+        const isSessionInvalid = status === 401 && lower.includes('token failed');
 
-        if (isSuspended && !_forceLogoutFired) {
+        if (isSessionInvalid && localStorage.getItem('fitforge_user')) {
+            window.dispatchEvent(new CustomEvent('fitforge_session_expired'));
+        } else if (isSuspended && !_forceLogoutFired) {
             _forceLogoutFired = true;
             window.dispatchEvent(
                 new CustomEvent('fitforge_force_logout', {

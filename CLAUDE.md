@@ -232,6 +232,16 @@ npm run build        # Builds client, installs all deps
 npm start            # Runs server, serves client/dist at :5000
 ```
 
+### Android App (Capacitor 9)
+```bash
+cd client && npm run build:android   # vite build --mode android + cap sync
+cd android && ./gradlew assembleDebug  # needs JDK 21 + Android SDK 37
+```
+- Native project: `client/android/` (committed; keystore files git-ignored)
+- Absolute API URL for the app: `client/.env.android` (`VITE_API_URL`); server CORS always allows `https://localhost`
+- Platform-specific code goes in `client/src/platform/native.ts` (guard with `isNative`); never sprinkle `Capacitor` checks through pages
+- See README "Android App" for release signing
+
 ### Testing
 ```bash
 cd client && npm test            # Vitest unit tests
