@@ -1,0 +1,349 @@
+# FitForge
+
+A comprehensive fitness tracking platform with AI-powered assistance, workout logging, nutrition tracking, body mapping, and analytics.
+
+![Project Status](https://img.shields.io/badge/status-active-success)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
+## 🚀 Quick Start
+
+### Prerequisites
+- **Node.js** 18+ and npm 9+
+- **MongoDB** (local install or [Atlas](https://www.mongodb.com/cloud/atlas) account)
+- **API Keys:**
+  - [Groq](https://groq.com) - AI voice transcription
+  - [Resend](https://resend.com) - Email delivery (OTP verification)
+
+### Installation
+
+```bash
+# Clone repository
+git clone <repository-url>
+cd ProjectX
+
+# Install dependencies
+npm install
+npm install --prefix server
+npm install --prefix client
+
+# Configure environment
+cp .env.example .env  # Create .env from template
+# Edit .env with your API keys and database URI
+```
+
+### Environment Setup
+
+Create `.env` in project root:
+
+```env
+# Database
+MONGO_URI=mongodb://localhost:27017/fitforge
+
+# Auth
+JWT_SECRET=your-secret-key-minimum-64-chars
+SUPER_ADMIN_EMAIL=admin@example.com
+SUPER_ADMIN_PASSWORD=strongpassword123
+SUPER_ADMIN_USERNAME=superadmin
+
+# Email (OTP verification)
+RESEND_API_KEY=re_xxxxxxxxxxxx
+
+# AI Assistant
+GROQ_API_KEY=gsk_xxxxxxxxxxxx
+
+# Server
+PORT=5000
+NODE_ENV=development
+ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000
+
+# Branding
+APP_NAME=FitForge
+```
+
+### Run Development Servers
+
+```bash
+# Terminal 1: Backend (Express)
+cd server
+npm start
+# Server runs on http://localhost:5000
+
+# Terminal 2: Frontend (Vite + React)
+cd client
+npm run dev
+# Frontend runs on http://localhost:5173
+```
+
+### Production Build
+
+```bash
+# Build client and start production server
+npm run build
+npm start
+
+# App serves at http://localhost:5000
+```
+
+---
+
+## 📚 Documentation
+
+### For Developers
+- **[CLAUDE.md](CLAUDE.md)** - AI-first quick reference (start here!)
+- **[Codebase Walkthrough](codebase_walkthrough.md)** - Detailed architecture and component flows
+- **[ADRs](docs/adr/)** - Architecture Decision Records (why we chose X over Y)
+
+### For Operations
+- **[Credential Rotation Guide](CREDENTIAL_ROTATION_GUIDE.md)** - Security maintenance
+- **[Deploy Skill](.claude/skills/deploy-fitforge/SKILL.md)** - Production deployment guide
+
+### Planning & Analysis
+- **[Guest Mode Plan](GUEST_MODE_IMPLEMENTATION_PLAN.md)** - Try-before-signup feature
+- **[Mobile-First Changes](MOBILE_FIRST_CHANGES.md)** - Responsive design notes
+- **[Architecture Audit](docs/ARCHITECTURE_AUDIT_REPORT.md)** - System analysis
+
+### Visual Exploration
+- **[Knowledge Graph](graphify-out/graph.html)** - Interactive visualization (open in browser)
+
+---
+
+## 🏗️ Architecture
+
+### Tech Stack
+- **Frontend:** React 19 + TypeScript + Vite
+- **Backend:** Express 5 + Node.js
+- **Database:** MongoDB + Mongoose
+- **Auth:** JWT tokens + OTP email verification
+- **AI:** Groq (voice transcription)
+- **Email:** Resend (transactional)
+
+### Project Structure
+```
+ProjectX/
+├── client/                 # React frontend
+│   ├── src/
+│   │   ├── components/     # Reusable UI components
+│   │   ├── pages/          # Route-level pages
+│   │   ├── layouts/        # Layout wrappers
+│   │   ├── context/        # React Context (AuthContext)
+│   │   ├── api/            # API client config
+│   │   └── tour/           # Guest mode + product tour
+│   ├── vite.config.ts      # Vite bundler config
+│   └── package.json
+├── server/                 # Express backend
+│   ├── routes/             # API route handlers
+│   ├── models/             # Mongoose schemas
+│   ├── middleware/         # Auth, error handling
+│   ├── config/             # Database connection
+│   ├── seed/               # Database seeders
+│   └── server.js           # Entry point
+├── docs/                   # Documentation
+│   └── adr/                # Architecture Decision Records
+├── .env                    # Environment variables (not in git)
+├── CLAUDE.md               # AI assistant guide
+└── package.json            # Monorepo scripts
+```
+
+### Key Features
+- **3-Tier Role System:** User → Admin → SuperAdmin
+- **Mobile-First Design:** Optimized for phones (320px+)
+- **Guest Mode:** Try before signup with interactive tour
+- **Voice Logging:** AI-powered workout/meal transcription
+- **Analytics:** Charts, trends, body mapping
+- **Security:** JWT auth, bcrypt passwords, rate limiting
+
+---
+
+## 🧪 Testing
+
+```bash
+# Client tests (Vitest)
+cd client
+npm test
+
+# Server tests (not yet implemented)
+cd server
+npm test
+```
+
+---
+
+## 🚢 Deployment
+
+### Using Claude Code Skill
+
+```bash
+/deploy                    # Full deployment with checks
+/deploy --skip-tests       # Skip tests (use cautiously)
+/deploy --dry-run          # Preview deployment
+```
+
+See [Deploy Skill](.claude/skills/deploy-fitforge/SKILL.md) for full details.
+
+### Manual Deployment
+
+```bash
+# 1. Build client
+cd client
+npm run build
+cd ..
+
+# 2. Set environment
+export NODE_ENV=production  # or edit .env
+
+# 3. Start server
+cd server
+npm start
+```
+
+---
+
+## 📊 Database Seeding
+
+### Automatic (Development)
+Server auto-seeds on startup when `NODE_ENV !== 'production'`:
+- SuperAdmin user (from env vars)
+- Sample exercises
+- Sample foods
+
+### Manual Seeding
+```bash
+cd server
+node seed/seedData.js       # Seed exercises and foods
+node seed/seedSuperAdmin.js # Create SuperAdmin
+```
+
+---
+
+## 🔒 Security
+
+- **Passwords:** bcrypt hashed (10 salt rounds)
+- **JWTs:** 7-day expiry, cryptographically signed
+- **OTP:** 5-minute expiry, single-use
+- **Rate Limiting:** Applied to auth endpoints
+- **CORS:** Configurable allowed origins
+- **HTTPS:** Required in production
+
+**Important:** Never commit `.env` file. Rotate secrets quarterly (see [Credential Rotation Guide](CREDENTIAL_ROTATION_GUIDE.md)).
+
+---
+
+## 🤝 Contributing
+
+### Code Style
+- **TypeScript:** Strict mode, no `any` types
+- **React:** Functional components, hooks only
+- **Formatting:** Prettier (auto-format on save)
+- **Linting:** ESLint (run `npm run lint`)
+
+### Git Workflow
+1. Create feature branch: `git checkout -b feature/my-feature`
+2. Make changes, commit often
+3. Run tests: `cd client && npm test`
+4. Push and create Pull Request
+5. Wait for review and merge
+
+### Before Committing
+- [ ] Tests pass (`npm test`)
+- [ ] No TypeScript errors (`npm run build`)
+- [ ] No console warnings in browser
+- [ ] Tested on mobile viewport (320px min)
+
+---
+
+## 🐛 Troubleshooting
+
+### "Cannot connect to database"
+- Verify `MONGO_URI` in `.env`
+- Check MongoDB is running: `mongosh <MONGO_URI>`
+- MongoDB Atlas: Check network access whitelist
+
+### "JWT token invalid"
+- Token expired (7-day default)
+- Clear localStorage: `localStorage.removeItem('token')`
+- Re-login
+
+### "OTP emails not sending"
+- Check `RESEND_API_KEY` is valid
+- Verify sending domain in Resend dashboard
+- Check server logs for Resend API errors
+
+### "CORS policy errors"
+- Add frontend URL to `ALLOWED_ORIGINS` in `.env`
+- Format: `http://localhost:5173,https://yourapp.com`
+
+### "Build failed: TypeScript errors"
+- Run `cd client && npm run build` to see errors
+- Fix TypeScript issues before building
+
+---
+
+## 📈 Performance
+
+### Client Bundle Size
+- **Target:** <500KB initial load
+- **Current:** ~312KB (gzipped: ~98KB)
+- Check: `cd client && npm run build`
+
+### Database Indexes
+Indexed fields for performance:
+- `User.email` (unique)
+- `WorkoutSession.user` + `createdAt`
+- `MealEntry.user` + `createdAt`
+- `WeightEntry.user` + `date`
+
+### Caching
+- JWT validation: 0.1ms (no DB query)
+- Static assets: Browser cache (1 year)
+- API responses: No server-side cache (yet)
+
+---
+
+## 🛣️ Roadmap
+
+### MVP ✅ (Complete)
+- [x] User authentication (JWT + OTP)
+- [x] Workout logging
+- [x] Nutrition tracking
+- [x] Weight tracking
+- [x] AI voice assistant
+- [x] Guest mode + product tour
+- [x] Mobile-first responsive design
+
+### Next Features
+- [ ] Social login (OAuth - Google, Facebook)
+- [ ] Workout templates and programs
+- [ ] Progress photos
+- [ ] Meal planning
+- [ ] Social features (share workouts)
+- [ ] Mobile app (React Native)
+
+---
+
+## 📄 License
+
+MIT License - See [LICENSE](LICENSE) file for details
+
+---
+
+## 🙏 Acknowledgments
+
+- **OpenAI Whisper** - Voice transcription model (via Groq)
+- **MongoDB Atlas** - Database hosting
+- **Vite** - Lightning-fast bundler
+- **React** - UI framework
+- **Express** - Backend framework
+
+---
+
+## 📞 Support
+
+- **Issues:** [GitHub Issues](https://github.com/yourusername/fitforge/issues)
+- **Documentation:** See `CLAUDE.md` and `docs/` folder
+- **Email:** support@fitforge.com (if applicable)
+
+---
+
+**Last Updated:** December 2024  
+**Version:** 1.0.0  
+**Contributors:** See git history
