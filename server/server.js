@@ -28,6 +28,9 @@ app.use(cors({
 }));
 app.use(express.json());
 
+// Serve static downloads (APK files)
+app.use('/downloads', express.static(path.join(__dirname, 'public', 'downloads')));
+
 // Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/exercises', require('./routes/exercises'));
@@ -39,6 +42,7 @@ app.use('/api/analytics', require('./routes/analytics'));
 app.use('/api/voice', require('./routes/voice'));
 app.use('/api/super-admin', require('./routes/superAdmin'));
 app.use('/api/admin', require('./routes/adminPanel'));
+app.use('/api/version', require('./routes/version'));
 
 // Health check
 app.get('/api/health', (req, res) => {

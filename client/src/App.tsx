@@ -31,6 +31,7 @@ import './index.css';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { NATIVE_BACK_EVENT, registerBackButton } from './platform/native';
+import UpdateBanner from './components/UpdateBanner';
 
 // Demo banner + guided tour; only downloaded when a guest session is active.
 const GuestExperience = lazy(() => import('./tour/GuestExperience'));
@@ -90,6 +91,7 @@ const ProtectedLayout = () => {
             <div className={`sidebar-overlay ${sidebarOpen ? 'open' : ''}`} onClick={() => setSidebarOpen(false)} />
             <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
             <main className="app-main">
+                <UpdateBanner />
                 {isGuest && (
                     <Suspense fallback={null}>
                         <GuestExperience />

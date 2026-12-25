@@ -1,0 +1,3 @@
+# This directory holds APK files for download
+# APK files are excluded from git (see .gitignore)
+# Use scripts/copy-apk.sh or scripts/copy-apk.ps1 to copy built APKs here

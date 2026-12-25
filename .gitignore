@@ -45,3 +45,6 @@ desktop.ini
 # Build outputs
 build/
 *.tsbuildinfo
+
+# APK Downloads (too large for git)
+server/public/downloads/*.apk

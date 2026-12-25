@@ -659,3 +659,36 @@ select.form-input option, select.form-input optgroup { background-color:var(--bg
 .guest-locked h2 { font-family:'Nunito',sans-serif; font-size:1.15rem; font-weight:800; margin:0; }
 .guest-locked p { color:var(--text-secondary); font-size:.9rem; max-width:440px; margin:0 0 8px; }
 .guest-locked-icon { width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(252,163,17,0.12); color:var(--accent-primary); }
+
+/* ===== Download/Update Section ===== */
+.sidebar-section { padding:12px; border-top:1px solid var(--border-color); margin-top:auto; }
+
+/* Download Menu Item (Web Users) */
+.download-menu-item { display:flex; align-items:center; gap:12px; padding:12px; background:var(--bg-elevated); border-radius:var(--radius-md); text-decoration:none; transition:var(--transition); box-shadow:var(--clay-btn-shadow); border:1px solid var(--border-color); }
+.download-menu-item:hover { background:var(--bg-hover); box-shadow:var(--clay-shadow-hover); transform:translateY(-1px); border-color:var(--accent-primary); }
+.icon-android { width:40px; height:40px; background:linear-gradient(135deg,#10b981,#059669); border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:center; color:white; box-shadow:var(--clay-btn-shadow); flex-shrink:0; }
+.download-info { flex:1; min-width:0; }
+.download-title { font-weight:600; color:var(--text-primary); font-size:0.9rem; margin-bottom:2px; }
+.download-version { font-size:0.75rem; color:var(--text-secondary); }
+
+/* Update Check Button (Native Users) */
+.update-menu-item { display:flex; flex-direction:column; gap:8px; }
+.update-check-button { width:100%; display:flex; align-items:center; gap:12px; padding:12px; background:var(--bg-elevated); border-radius:var(--radius-md); border:1px solid var(--border-color); cursor:pointer; transition:var(--transition); box-shadow:var(--clay-btn-shadow); text-align:left; }
+.update-check-button:hover:not(:disabled) { background:var(--bg-hover); box-shadow:var(--clay-shadow-hover); transform:translateY(-1px); border-color:var(--accent-primary); }
+.update-check-button:disabled { opacity:0.6; cursor:not-allowed; }
+.icon-update { width:40px; height:40px; background:rgba(59,130,246,0.15); border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:center; color:#3b82f6; box-shadow:var(--clay-btn-shadow); flex-shrink:0; transition:transform 0.6s ease; }
+.icon-update.spinning { animation:spin 1s linear; }
+@keyframes spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+.update-info { flex:1; min-width:0; }
+.update-title { font-weight:600; color:var(--text-primary); font-size:0.9rem; margin-bottom:2px; }
+.update-version { font-size:0.75rem; color:var(--text-secondary); }
+
+/* Update Available Notice */
+.update-available-notice { background:linear-gradient(135deg,rgba(59,130,246,0.1),rgba(37,99,235,0.08)); border:1px solid rgba(59,130,246,0.2); border-radius:var(--radius-md); padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px; animation:slideDown 0.3s ease-out; }
+@keyframes slideDown { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+.update-notice-text { flex:1; }
+.update-notice-text strong { display:block; font-size:0.85rem; color:var(--text-primary); margin-bottom:2px; }
+.update-notice-text span { font-size:0.75rem; color:var(--text-secondary); }
+.btn-download-update { display:flex; align-items:center; gap:6px; padding:6px 12px; background:linear-gradient(135deg,#3b82f6,#2563eb); color:white; border-radius:var(--radius-sm); font-weight:600; font-size:0.8rem; border:none; cursor:pointer; transition:var(--transition); box-shadow:0 2px 8px rgba(59,130,246,0.3); }
+.btn-download-update:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(59,130,246,0.4); }
+.btn-download-update:active { transform:translateY(0); }

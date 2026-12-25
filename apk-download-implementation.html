@@ -1,0 +1,983 @@
+<title>APK Download & Update System Implementation Plan</title>
+
+<style>
+:root {
+    --slate-50: #f8fafc;
+    --slate-100: #f1f5f9;
+    --slate-200: #e2e8f0;
+    --slate-300: #cbd5e1;
+    --slate-700: #334155;
+    --slate-800: #1e293b;
+    --slate-900: #0f172a;
+    --emerald-500: #10b981;
+    --emerald-600: #059669;
+    --amber-500: #f59e0b;
+    --amber-600: #d97706;
+    --blue-500: #3b82f6;
+    --blue-600: #2563eb;
+    color-scheme: light;
+}
+
+:root:not([data-theme="light"]) {
+    @media (prefers-color-scheme: dark) {
+        --slate-50: #0f172a;
+        --slate-100: #1e293b;
+        --slate-200: #334155;
+        --slate-300: #475569;
+        --slate-700: #cbd5e1;
+        --slate-800: #e2e8f0;
+        --slate-900: #f1f5f9;
+        color-scheme: dark;
+    }
+}
+
+:root[data-theme="dark"] {
+    --slate-50: #0f172a;
+    --slate-100: #1e293b;
+    --slate-200: #334155;
+    --slate-300: #475569;
+    --slate-700: #cbd5e1;
+    --slate-800: #e2e8f0;
+    --slate-900: #f1f5f9;
+    color-scheme: dark;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--slate-50);
+    color: var(--slate-900);
+    line-height: 1.6;
+    padding-block: 2rem;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding-inline: 1.5rem;
+}
+
+header {
+    margin-bottom: 3rem;
+}
+
+h1 {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--slate-900);
+    margin-bottom: 0.5rem;
+    text-wrap: balance;
+}
+
+.subtitle {
+    font-size: 1.125rem;
+    color: var(--slate-700);
+    text-wrap: balance;
+}
+
+.section {
+    background: white;
+    background: var(--slate-100);
+    border-radius: 12px;
+    padding: 2rem;
+    margin-bottom: 2rem;
+}
+
+h2 {
+    font-size: 1.75rem;
+    font-weight: 600;
+    color: var(--slate-900);
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.badge {
+    display: inline-block;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.badge-design {
+    background: var(--emerald-500);
+    color: white;
+}
+
+.badge-technical {
+    background: var(--blue-500);
+    color: white;
+}
+
+.badge-ux {
+    background: var(--amber-500);
+    color: white;
+}
+
+h3 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--slate-900);
+    margin-top: 1.5rem;
+    margin-bottom: 1rem;
+}
+
+p {
+    margin-bottom: 1rem;
+    color: var(--slate-700);
+}
+
+ul, ol {
+    margin-left: 1.5rem;
+    margin-bottom: 1rem;
+    color: var(--slate-700);
+}
+
+li {
+    margin-bottom: 0.5rem;
+}
+
+code {
+    background: var(--slate-200);
+    padding: 0.125rem 0.375rem;
+    border-radius: 4px;
+    font-size: 0.9em;
+    font-family: 'Courier New', monospace;
+}
+
+pre {
+    background: var(--slate-200);
+    padding: 1rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin-bottom: 1rem;
+}
+
+pre code {
+    background: none;
+    padding: 0;
+}
+
+.mockup-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 2rem;
+    margin: 2rem 0;
+}
+
+.mockup {
+    background: white;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+}
+
+.mockup-title {
+    font-weight: 600;
+    color: var(--slate-900);
+    margin-bottom: 1rem;
+    text-align: center;
+}
+
+.phone-frame {
+    border: 3px solid var(--slate-300);
+    border-radius: 24px;
+    padding: 1rem;
+    background: var(--slate-50);
+    min-height: 400px;
+}
+
+.update-banner {
+    background: linear-gradient(135deg, var(--blue-500), var(--blue-600));
+    color: white;
+    padding: 1rem;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+}
+
+.update-banner-title {
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    color: white;
+}
+
+.update-banner-text {
+    font-size: 0.875rem;
+    margin-bottom: 0.75rem;
+    opacity: 0.95;
+    color: white;
+}
+
+.update-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.btn {
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    border: none;
+    font-weight: 500;
+    cursor: pointer;
+    font-size: 0.875rem;
+}
+
+.btn-primary {
+    background: white;
+    color: var(--blue-600);
+}
+
+.btn-secondary {
+    background: transparent;
+    color: white;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.download-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    background: var(--slate-100);
+    border-radius: 8px;
+    margin-bottom: 0.5rem;
+}
+
+.icon-android {
+    width: 24px;
+    height: 24px;
+    background: var(--emerald-500);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 700;
+}
+
+.architecture-flow {
+    background: var(--slate-200);
+    padding: 2rem;
+    border-radius: 8px;
+    margin: 2rem 0;
+}
+
+.flow-step {
+    background: white;
+    padding: 1rem;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+    border-left: 4px solid var(--blue-500);
+}
+
+.flow-step:last-child {
+    margin-bottom: 0;
+}
+
+.flow-step-number {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    background: var(--blue-500);
+    color: white;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 28px;
+    font-weight: 700;
+    margin-right: 0.75rem;
+}
+
+.warning {
+    background: #fef3c7;
+    border-left: 4px solid var(--amber-600);
+    padding: 1rem;
+    border-radius: 4px;
+    margin: 1rem 0;
+}
+
+.success {
+    background: #d1fae5;
+    border-left: 4px solid var(--emerald-600);
+    padding: 1rem;
+    border-radius: 4px;
+    margin: 1rem 0;
+}
+
+@media (max-width: 768px) {
+    h1 {
+        font-size: 2rem;
+    }
+
+    .mockup-container {
+        grid-template-columns: 1fr;
+    }
+
+    .section {
+        padding: 1.5rem;
+    }
+}
+</style>
+
+<div class="container">
+    <header>
+        <h1>APK Download & Update System</h1>
+        <p class="subtitle">Implementation plan for FitForge mobile app distribution with Android-style update notifications</p>
+    </header>
+
+    <div class="section">
+        <h2><span class="badge badge-ux">UX</span> Design Research: Android Update Patterns</h2>
+
+        <h3>Standard Android Update UI Patterns</h3>
+        <ul>
+            <li><strong>Non-intrusive banner:</strong> Appears at top of main screen, doesn't block functionality</li>
+            <li><strong>Dismissible:</strong> User can close temporarily, reappears on next app launch</li>
+            <li><strong>Action buttons:</strong> "Update Now" (primary) and "Later" (secondary)</li>
+            <li><strong>Version information:</strong> Shows current vs new version number</li>
+            <li><strong>Brief changelog:</strong> 1-2 key improvements listed</li>
+            <li><strong>Progressive disclosure:</strong> More details available on tap</li>
+            <li><strong>Update source:</strong> Links to external download (since you're not on Play Store)</li>
+        </ul>
+
+        <div class="mockup-container">
+            <div class="mockup">
+                <div class="mockup-title">Mobile App - Update Banner</div>
+                <div class="phone-frame">
+                    <div class="update-banner">
+                        <div class="update-banner-title">🎉 Update Available</div>
+                        <div class="update-banner-text">Version 1.1.0 is ready<br>• Improved workout tracking<br>• Bug fixes & performance</div>
+                        <div class="update-actions">
+                            <button class="btn btn-primary">Update Now</button>
+                            <button class="btn btn-secondary">Later</button>
+                        </div>
+                    </div>
+                    <div style="color: var(--slate-700); font-size: 0.875rem; text-align: center;">
+                        Main app content below...
+                    </div>
+                </div>
+            </div>
+
+            <div class="mockup">
+                <div class="mockup-title">Web - Sidebar Menu Item</div>
+                <div class="phone-frame">
+                    <div style="padding: 0.5rem;">
+                        <div class="download-menu-item">
+                            <div class="icon-android">A</div>
+                            <div style="flex: 1;">
+                                <div style="font-weight: 600; color: var(--slate-900);">Get Android App</div>
+                                <div style="font-size: 0.875rem; color: var(--slate-700);">Version 1.0.0</div>
+                            </div>
+                            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M10 3v10m0 0l-3-3m3 3l3-3M4 14v3h12v-3"/>
+                            </svg>
+                        </div>
+                        <div style="padding: 0.75rem; font-size: 0.875rem; color: var(--slate-700);">
+                            Other menu items...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2><span class="badge badge-technical">Technical</span> Implementation Architecture</h2>
+
+        <div class="architecture-flow">
+            <div class="flow-step">
+                <span class="flow-step-number">1</span>
+                <strong>Version Management System</strong>
+                <p style="margin-top: 0.5rem; margin-bottom: 0;">Centralize version tracking across web and mobile</p>
+            </div>
+            <div class="flow-step">
+                <span class="flow-step-number">2</span>
+                <strong>APK Hosting</strong>
+                <p style="margin-top: 0.5rem; margin-bottom: 0;">Serve APK file from Express static directory</p>
+            </div>
+            <div class="flow-step">
+                <span class="flow-step-number">3</span>
+                <strong>Version Check API</strong>
+                <p style="margin-top: 0.5rem; margin-bottom: 0;">Endpoint to query latest available version</p>
+            </div>
+            <div class="flow-step">
+                <span class="flow-step-number">4</span>
+                <strong>Native Version Detection</strong>
+                <p style="margin-top: 0.5rem; margin-bottom: 0;">Use Capacitor App plugin to get installed version</p>
+            </div>
+            <div class="flow-step">
+                <span class="flow-step-number">5</span>
+                <strong>Update Notification Component</strong>
+                <p style="margin-top: 0.5rem; margin-bottom: 0;">Smart banner for in-app updates</p>
+            </div>
+            <div class="flow-step">
+                <span class="flow-step-number">6</span>
+                <strong>Download Menu Item</strong>
+                <p style="margin-top: 0.5rem; margin-bottom: 0;">Sidebar link for web users</p>
+            </div>
+        </div>
+
+        <h3>File Structure Changes</h3>
+        <pre><code>server/
+├── public/
+│   └── downloads/
+│       └── fitforge-v1.0.0.apk     # APK hosted here
+├── routes/
+│   └── version.js                  # New: version check endpoint
+└── server.js                       # Serve static files
+
+client/src/
+├── components/
+│   ├── Sidebar.tsx                 # Add download menu item
+│   └── UpdateBanner.tsx            # New: update notification
+├── hooks/
+│   └── useVersionCheck.ts          # New: version checking logic
+└── config/
+    └── version.ts                  # New: centralized version config</code></pre>
+    </div>
+
+    <div class="section">
+        <h2><span class="badge badge-technical">Technical</span> Implementation Steps</h2>
+
+        <h3>Step 1: Version Configuration</h3>
+        <p><strong>File:</strong> <code>client/src/config/version.ts</code></p>
+        <pre><code>export const APP_VERSION = {
+  versionName: '1.0.0',
+  versionCode: 1,
+  buildDate: '2026-12-25',
+  changelog: [
+    'Initial Android release',
+    'Capacitor 9 integration',
+    'Offline-ready architecture'
+  ]
+};</code></pre>
+
+        <div class="warning">
+            <strong>⚠️ Important:</strong> Keep this in sync with <code>android/app/build.gradle</code> versionCode and versionName. Consider automating this with a build script.
+        </div>
+
+        <h3>Step 2: Version Check API</h3>
+        <p><strong>File:</strong> <code>server/routes/version.js</code></p>
+        <pre><code>const express = require('express');
+const router = express.Router();
+
+// Latest version info (update this on each release)
+const LATEST_VERSION = {
+  versionName: '1.0.0',
+  versionCode: 1,
+  releaseDate: '2026-12-25',
+  apkUrl: '/downloads/fitforge-v1.0.0.apk',
+  apkSize: '12.5 MB', // Update with actual size
+  changelog: [
+    'Initial Android release',
+    'Capacitor 9 integration',
+    'Offline-ready architecture'
+  ],
+  minSupportedVersion: 1 // Older versions must update
+};
+
+// GET /api/version/check
+router.get('/check', (req, res) => {
+  res.json({
+    success: true,
+    data: LATEST_VERSION
+  });
+});
+
+module.exports = router;</code></pre>
+
+        <p><strong>Register route in:</strong> <code>server/server.js</code></p>
+        <pre><code>// Add with other routes
+app.use('/api/version', require('./routes/version'));</code></pre>
+
+        <h3>Step 3: APK Hosting Setup</h3>
+        <p><strong>In:</strong> <code>server/server.js</code></p>
+        <pre><code>// Serve static downloads (APK files)
+app.use('/downloads', express.static(path.join(__dirname, 'public', 'downloads')));</code></pre>
+
+        <p><strong>Build script to copy APK:</strong></p>
+        <pre><code># Add to your build process
+cp client/android/app/build/outputs/apk/release/app-release.apk \
+   server/public/downloads/fitforge-v1.0.0.apk</code></pre>
+
+        <div class="success">
+            <strong>✓ Security Note:</strong> The APK will be served over HTTPS in production. Consider adding integrity hashes (SHA-256) to the version endpoint for verification.
+        </div>
+
+        <h3>Step 4: Version Check Hook</h3>
+        <p><strong>File:</strong> <code>client/src/hooks/useVersionCheck.ts</code></p>
+        <pre><code>import { useState, useEffect } from 'react';
+import { isNative } from '../platform/native';
+import { APP_VERSION } from '../config/version';
+import axios from '../api/axios';
+
+export interface VersionInfo {
+  versionName: string;
+  versionCode: number;
+  releaseDate: string;
+  apkUrl: string;
+  apkSize: string;
+  changelog: string[];
+}
+
+export const useVersionCheck = () => {
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [latestVersion, setLatestVersion] = useState&lt;VersionInfo | null&gt;(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const checkVersion = async () => {
+      try {
+        // Only check for native apps
+        if (!isNative) {
+          setLoading(false);
+          return;
+        }
+
+        const response = await axios.get('/api/version/check');
+        const latest = response.data.data;
+        setLatestVersion(latest);
+
+        // Compare version codes (more reliable than version names)
+        if (latest.versionCode > APP_VERSION.versionCode) {
+          setUpdateAvailable(true);
+        }
+      } catch (error) {
+        console.error('Version check failed:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    checkVersion();
+
+    // Check again every 24 hours
+    const interval = setInterval(checkVersion, 24 * 60 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  return { updateAvailable, latestVersion, loading };
+};</code></pre>
+
+        <h3>Step 5: Update Banner Component</h3>
+        <p><strong>File:</strong> <code>client/src/components/UpdateBanner.tsx</code></p>
+        <pre><code>import { useState, useEffect } from 'react';
+import { X, Download } from 'lucide-react';
+import { useVersionCheck } from '../hooks/useVersionCheck';
+import { isNative } from '../platform/native';
+
+const UpdateBanner = () => {
+  const { updateAvailable, latestVersion } = useVersionCheck();
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    // Check localStorage for dismissal (expires after 7 days)
+    const dismissedUntil = localStorage.getItem('update-dismissed-until');
+    if (dismissedUntil && Date.now() < parseInt(dismissedUntil)) {
+      setDismissed(true);
+    }
+  }, []);
+
+  const handleDismiss = () => {
+    setDismissed(true);
+    // Dismiss for 7 days
+    const sevenDays = 7 * 24 * 60 * 60 * 1000;
+    localStorage.setItem('update-dismissed-until',
+      (Date.now() + sevenDays).toString());
+  };
+
+  const handleUpdate = () => {
+    if (!latestVersion) return;
+
+    // Open external download link
+    // User will need to allow "Install from unknown sources"
+    const downloadUrl = `${window.location.origin}${latestVersion.apkUrl}`;
+    window.open(downloadUrl, '_blank');
+  };
+
+  if (!isNative || !updateAvailable || dismissed) {
+    return null;
+  }
+
+  return (
+    &lt;div className="update-banner"&gt;
+      &lt;button
+        className="update-banner-close"
+        onClick={handleDismiss}
+        aria-label="Dismiss update"
+      &gt;
+        &lt;X size={20} /&gt;
+      &lt;/button&gt;
+
+      &lt;div className="update-banner-content"&gt;
+        &lt;div className="update-banner-icon"&gt;
+          &lt;Download size={24} /&gt;
+        &lt;/div&gt;
+
+        &lt;div className="update-banner-text"&gt;
+          &lt;h3&gt;Update Available&lt;/h3&gt;
+          &lt;p&gt;Version {latestVersion?.versionName} is ready&lt;/p&gt;
+          {latestVersion?.changelog.slice(0, 2).map((item, idx) => (
+            &lt;p key={idx} className="changelog-item"&gt;• {item}&lt;/p&gt;
+          ))}
+        &lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;div className="update-banner-actions"&gt;
+        &lt;button className="btn btn-primary" onClick={handleUpdate}&gt;
+          Update Now
+        &lt;/button&gt;
+        &lt;button className="btn btn-secondary" onClick={handleDismiss}&gt;
+          Later
+        &lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+};
+
+export default UpdateBanner;</code></pre>
+
+        <h3>Step 6: Sidebar Download Menu Item</h3>
+        <p><strong>File:</strong> <code>client/src/components/Sidebar.tsx</code> (additions)</p>
+        <pre><code>import { Download } from 'lucide-react';
+import { isNative } from '../platform/native';
+import { APP_VERSION } from '../config/version';
+
+// Inside the Sidebar component, after the main navigation:
+
+{!isNative && (
+  &lt;div className="sidebar-section"&gt;
+    &lt;a
+      href="/downloads/fitforge-v1.0.0.apk"
+      className="download-menu-item"
+      download
+      title="Download Android App"
+    &gt;
+      &lt;div className="icon-android"&gt;
+        &lt;Download size={20} /&gt;
+      &lt;/div&gt;
+      &lt;div className="download-info"&gt;
+        &lt;div className="download-title"&gt;Get Android App&lt;/div&gt;
+        &lt;div className="download-version"&gt;
+          Version {APP_VERSION.versionName}
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/a&gt;
+  &lt;/div&gt;
+)}</code></pre>
+
+        <h3>Step 7: CSS Styling</h3>
+        <p>Add to your existing CSS files:</p>
+        <pre><code>/* Update Banner Styles */
+.update-banner {
+  position: relative;
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  color: white;
+  padding: 1rem;
+  border-radius: 8px;
+  margin: 1rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.update-banner-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  background: transparent;
+  border: none;
+  color: white;
+  cursor: pointer;
+  opacity: 0.8;
+  transition: opacity 0.2s;
+}
+
+.update-banner-close:hover {
+  opacity: 1;
+}
+
+.update-banner-content {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.update-banner-icon {
+  flex-shrink: 0;
+}
+
+.update-banner-text h3 {
+  margin: 0 0 0.25rem 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.update-banner-text p {
+  margin: 0;
+  font-size: 0.875rem;
+  opacity: 0.95;
+}
+
+.changelog-item {
+  font-size: 0.8125rem;
+  margin-top: 0.25rem;
+}
+
+.update-banner-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.update-banner-actions .btn {
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  border: none;
+  font-weight: 500;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: transform 0.2s;
+}
+
+.update-banner-actions .btn:active {
+  transform: scale(0.98);
+}
+
+.btn-primary {
+  background: white;
+  color: #2563eb;
+}
+
+.btn-secondary {
+  background: transparent;
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* Download Menu Item Styles */
+.sidebar-section {
+  margin-top: auto;
+  padding: 1rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.download-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  background: var(--bg-secondary);
+  border-radius: 8px;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+
+.download-menu-item:hover {
+  background: var(--bg-hover);
+}
+
+.icon-android {
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+}
+
+.download-info {
+  flex: 1;
+}
+
+.download-title {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.9375rem;
+}
+
+.download-version {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 768px) {
+  .update-banner {
+    margin: 0.75rem;
+  }
+
+  .update-banner-actions {
+    flex-direction: column;
+  }
+
+  .update-banner-actions .btn {
+    width: 100%;
+  }
+}</code></pre>
+    </div>
+
+    <div class="section">
+        <h2><span class="badge badge-technical">Technical</span> Integration Points</h2>
+
+        <h3>Add UpdateBanner to App Layout</h3>
+        <p><strong>In:</strong> <code>client/src/App.tsx</code> or <code>client/src/layouts/ProtectedLayout.tsx</code></p>
+        <pre><code>import UpdateBanner from './components/UpdateBanner';
+
+// Inside your main layout component:
+&lt;div className="app-container"&gt;
+  &lt;UpdateBanner /&gt;  {/* Add at top of protected routes */}
+  &lt;Sidebar /&gt;
+  &lt;main&gt;
+    {children}
+  &lt;/main&gt;
+&lt;/div&gt;</code></pre>
+
+        <h3>Update build.gradle When Releasing</h3>
+        <p>Remember to increment version on each release:</p>
+        <pre><code>// client/android/app/build.gradle
+defaultConfig {
+    versionCode 2        // Increment this
+    versionName "1.1.0"  // Semantic version
+}</code></pre>
+
+        <h3>Build and Deploy Checklist</h3>
+        <ol>
+            <li>Update version in <code>client/src/config/version.ts</code></li>
+            <li>Update version in <code>client/android/app/build.gradle</code></li>
+            <li>Update version in <code>server/routes/version.js</code></li>
+            <li>Build release APK: <code>cd client/android && ./gradlew assembleRelease</code></li>
+            <li>Copy APK to <code>server/public/downloads/fitforge-v{version}.apk</code></li>
+            <li>Update <code>apkUrl</code> in version API to point to new filename</li>
+            <li>Get file size and update <code>apkSize</code> field</li>
+            <li>Test download link on web before deploying</li>
+            <li>Deploy server with new APK and updated version API</li>
+            <li>Existing mobile users will see update banner on next launch</li>
+        </ol>
+    </div>
+
+    <div class="section">
+        <h2><span class="badge badge-ux">UX</span> User Experience Flow</h2>
+
+        <h3>Web User Journey</h3>
+        <ol>
+            <li>User browses FitForge website on mobile browser</li>
+            <li>Sees "Get Android App" in sidebar menu with download icon</li>
+            <li>Taps to download APK (12.5 MB download starts)</li>
+            <li>System prompts "Allow from this source?"</li>
+            <li>User enables "Install unknown apps" for browser</li>
+            <li>Installs APK</li>
+            <li>Opens FitForge app (native)</li>
+        </ol>
+
+        <h3>Existing App User Journey (Update Available)</h3>
+        <ol>
+            <li>User launches FitForge app (v1.0.0 installed)</li>
+            <li>App checks version API on startup</li>
+            <li>Detects v1.1.0 is available (versionCode 2 > 1)</li>
+            <li>Shows update banner at top: "Update Available - Version 1.1.0"</li>
+            <li>User taps "Update Now"</li>
+            <li>Opens download link in browser</li>
+            <li>Downloads updated APK</li>
+            <li>System prompts to install update</li>
+            <li>Installs over existing app (data preserved)</li>
+            <li>User reopens app - banner gone, running v1.1.0</li>
+        </ol>
+
+        <div class="warning">
+            <strong>⚠️ User Education Needed:</strong> Since you're distributing outside Google Play Store, users will need to enable "Install from unknown sources" for their browser. Consider adding a help modal explaining this process with screenshots.
+        </div>
+    </div>
+
+    <div class="section">
+        <h2><span class="badge badge-technical">Technical</span> Advanced Enhancements</h2>
+
+        <h3>Optional: Automatic APK Signing Verification</h3>
+        <p>Add SHA-256 hash verification to ensure APK integrity:</p>
+        <pre><code>// In server/routes/version.js
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const calculateApkHash = (filePath) => {
+  const fileBuffer = fs.readFileSync(filePath);
+  const hashSum = crypto.createHash('sha256');
+  hashSum.update(fileBuffer);
+  return hashSum.digest('hex');
+};
+
+// Add to version response:
+apkSha256: calculateApkHash(
+  path.join(__dirname, '../public/downloads/fitforge-v1.0.0.apk')
+)</code></pre>
+
+        <h3>Optional: In-App Download Progress</h3>
+        <p>Instead of opening browser, download within app using Capacitor Filesystem:</p>
+        <pre><code>import { Filesystem, Directory } from '@capacitor/filesystem';
+import { FileOpener } from '@capawesome/capacitor-file-opener';
+
+const downloadAndInstallApk = async (url: string) => {
+  try {
+    // Download APK
+    const response = await fetch(url);
+    const blob = await response.blob();
+    const base64 = await convertBlobToBase64(blob);
+
+    // Save to Downloads folder
+    const result = await Filesystem.writeFile({
+      path: 'fitforge-update.apk',
+      data: base64,
+      directory: Directory.Cache
+    });
+
+    // Open APK for installation
+    await FileOpener.open({
+      path: result.uri,
+      mimeType: 'application/vnd.android.package-archive'
+    });
+  } catch (error) {
+    console.error('Download failed:', error);
+    // Fallback to browser download
+    window.open(url, '_blank');
+  }
+};</code></pre>
+
+        <h3>Optional: Push Notifications for Updates</h3>
+        <p>If you implement push notifications in future, send silent notification when new version is available to trigger version check even when app is closed.</p>
+    </div>
+
+    <div class="section">
+        <h2>Implementation Priority</h2>
+
+        <h3>Phase 1: Core Functionality (MVP)</h3>
+        <ul>
+            <li>✓ Version configuration file</li>
+            <li>✓ Version check API endpoint</li>
+            <li>✓ APK hosting setup</li>
+            <li>✓ Sidebar download menu item (web)</li>
+        </ul>
+
+        <h3>Phase 2: Update Notifications</h3>
+        <ul>
+            <li>✓ Version check hook</li>
+            <li>✓ Update banner component</li>
+            <li>✓ Dismissal logic (localStorage)</li>
+            <li>✓ Integration into app layout</li>
+        </ul>
+
+        <h3>Phase 3: Polish & Enhancement</h3>
+        <ul>
+            <li>○ SHA-256 hash verification</li>
+            <li>○ In-app download progress</li>
+            <li>○ Help modal for "unknown sources"</li>
+            <li>○ Analytics tracking (download rate, update adoption)</li>
+        </ul>
+
+        <div class="success">
+            <strong>✓ Ready to Proceed:</strong> All technical patterns follow your existing codebase structure. The implementation uses familiar patterns from your auth system (JWT tokens, localStorage), mobile detection (isNative pattern), and component architecture.
+        </div>
+    </div>
+</div>

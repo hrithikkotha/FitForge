@@ -215,6 +215,38 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk   # or copy the APK to 
 - **Icons / splash:** regenerate from `client/assets/logo.png` with `npm run android:assets`.
 - **Platform code:** Android-only behaviour (back button, system bar style, splash) is isolated in `client/src/platform/native.ts` and is a no-op in browsers.
 - **Versioning:** bump `versionCode` / `versionName` in `client/android/app/build.gradle` for every release.
+- **APK Distribution:** See [APK_DEPLOYMENT_GUIDE.md](APK_DEPLOYMENT_GUIDE.md) for the complete release process including in-app update notifications.
+
+#### APK Download Feature
+
+FitForge includes an integrated APK download system with Android-style update notifications:
+
+- **Web users**: See "Get Android App" link in sidebar to download the latest APK
+- **Mobile app users**: Automatic update checks on launch, with banner notifications for new versions
+- **Manual update check**: Native app users can tap "Check for Updates" in sidebar menu
+- **Smart dismissal**: Update banners can be dismissed for 7 days
+
+**Quick Release Process:**
+```bash
+# 1. Update version in 3 places (keep in sync):
+#    - client/src/config/version.ts
+#    - client/android/app/build.gradle
+#    - server/routes/version.js
+
+# 2. Build release APK
+cd client/android
+.\gradlew.bat assembleRelease
+
+# 3. Copy to server downloads folder
+cd ../..
+.\scripts\copy-apk.ps1  # Windows
+# or ./scripts/copy-apk.sh on macOS/Linux
+
+# 4. Update apkSize in server/routes/version.js
+# 5. Test and deploy
+```
+
+See **[APK_DEPLOYMENT_GUIDE.md](APK_DEPLOYMENT_GUIDE.md)** for detailed instructions.
 
 ---
 

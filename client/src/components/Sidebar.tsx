@@ -3,8 +3,12 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
     LayoutDashboard, Dumbbell, Utensils, Activity,
-    BarChart3, User, LogOut, Settings, Bot, Scale
+    BarChart3, User, LogOut, Settings, Bot, Scale,
+    Download, RefreshCw
 } from 'lucide-react';
+import { isNative } from '../platform/native';
+import { useVersionCheck } from '../hooks/useVersionCheck';
+import { APP_VERSION } from '../config/version';
 
 interface SidebarProps {
     isOpen?: boolean;
@@ -15,12 +19,32 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
     const { user, logout, isGuest } = useAuth();
     const navigate = useNavigate();
     const [showLogoutModal, setShowLogoutModal] = useState(false);
+    const {
+        updateAvailable,
+        latestVersion,
+        currentVersion,
+        loading: versionLoading,
+        checkForUpdates
+    } = useVersionCheck();
+    const [checking, setChecking] = useState(false);
 
     const confirmLogout = () => {
         setShowLogoutModal(false);
         if (onClose) onClose();
         logout();
         navigate('/');
+    };
+
+    const handleCheckForUpdates = async () => {
+        setChecking(true);
+        await checkForUpdates();
+        setTimeout(() => setChecking(false), 1000);
+    };
+
+    const handleDownloadUpdate = () => {
+        if (!latestVersion) return;
+        const downloadUrl = `${window.location.origin}${latestVersion.apkUrl}`;
+        window.open(downloadUrl, '_blank');
     };
 
     // Items also present in BottomNav are hidden from the sidebar on mobile
@@ -92,6 +116,66 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                     ))}
 
                     <div style={{ flex: 1 }}></div>
+
+                    {/* Download/Update Section */}
+                    <div className="sidebar-section">
+                        {!isNative ? (
+                            // Web users: Download APK link
+                            <a
+                                href={latestVersion?.apkUrl || '/downloads/fitforge-v1.0.0.apk'}
+                                className="download-menu-item"
+                                download
+                                title="Download Android App"
+                                onClick={onClose}
+                            >
+                                <div className="icon-android">
+                                    <Download size={20} />
+                                </div>
+                                <div className="download-info">
+                                    <div className="download-title">Get Android App</div>
+                                    <div className="download-version">
+                                        Version {latestVersion?.versionName || APP_VERSION.versionName}
+                                    </div>
+                                </div>
+                            </a>
+                        ) : (
+                            // Native users: Check for updates
+                            <div className="update-menu-item">
+                                <button
+                                    className="update-check-button"
+                                    onClick={handleCheckForUpdates}
+                                    disabled={checking || versionLoading}
+                                    title="Check for updates"
+                                >
+                                    <div className={`icon-update ${checking ? 'spinning' : ''}`}>
+                                        <RefreshCw size={20} />
+                                    </div>
+                                    <div className="update-info">
+                                        <div className="update-title">Check for Updates</div>
+                                        <div className="update-version">
+                                            Current: v{currentVersion.versionName}
+                                        </div>
+                                    </div>
+                                </button>
+
+                                {updateAvailable && latestVersion && (
+                                    <div className="update-available-notice">
+                                        <div className="update-notice-text">
+                                            <strong>v{latestVersion.versionName} available!</strong>
+                                            <span>{latestVersion.apkSize}</span>
+                                        </div>
+                                        <button
+                                            className="btn-download-update"
+                                            onClick={handleDownloadUpdate}
+                                        >
+                                            <Download size={16} />
+                                            Download
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </nav>
 
                 <div className="sidebar-footer">
